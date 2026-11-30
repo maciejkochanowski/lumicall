@@ -36,6 +36,11 @@ def _fmt_cut(v: float) -> str:
     return f"{v:,.3g}".replace(",", "\u202f").replace("-", "\u2212") if abs(v) < 1000 else _fmt_rlu(v)
 
 
+def _fmt_lin(v: float) -> str:
+    """Three significant digits with a typographic minus, for linear-scale axes."""
+    return f"{v:.3g}".replace("-", "\u2212")
+
+
 def _lin_ticks(lo: float, hi: float) -> list[float]:
     """About five round tick values inside [lo, hi]."""
     span = hi - lo
@@ -206,7 +211,7 @@ def qq_plot(res: RunResult) -> str:
         out.append(f'<line x1="{X(zq):.1f}" x2="{X(zq):.1f}" y1="{t}" y2="{H - b}" stroke="{RULE}"/>')
         out.append(f'<text x="{X(zq):.1f}" y="{H - b + 15}" text-anchor="middle" fill="{MUTE}">{zq}</text>')
     for v in np.linspace(ylo + pad, yhi - pad, 4):
-        out.append(f'<text x="{l - 6}" y="{Y(v) + 4:.1f}" text-anchor="end" fill="{MUTE}">{_fmt_rlu(math.exp(v)) if log_scale else f"{v:.3g}".replace("-", "\u2212")}</text>')
+        out.append(f'<text x="{l - 6}" y="{Y(v) + 4:.1f}" text-anchor="end" fill="{MUTE}">{_fmt_rlu(math.exp(v)) if log_scale else _fmt_lin(v)}</text>')
     out.append(f'<text x="{(l + W - r) / 2}" y="{H - 8}" text-anchor="middle" fill="{MUTE}">Normal quantile</text>')
     out.append(f'<text x="14" y="{(t + H - b) / 2}" text-anchor="middle" fill="{MUTE}" transform="rotate(-90 14 {(t + H - b) / 2})">{html.escape(res.settings.unit)}{" (log scale)" if log_scale else ""}</text>')
     x1, x2 = xlo, xhi
