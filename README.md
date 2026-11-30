@@ -9,7 +9,9 @@ plate data are not uploaded anywhere.
 
 `lumicall` reads a 96-well plate of relative light units (RLU), checks run acceptance,
 and gives every sample a p-value and a call (detected, not detected, retest) whose
-per-sample false-positive rate is set by the user. It reports the run's own limit
+per-sample false-positive rate is set by the user. With a reference of at least 1/alpha - 1
+negatives (99 at alpha 1%) that rate holds whatever the distribution of the negatives; with
+fewer it rests on the negatives being log-normal. It reports the run's own limit
 of detection in concentration units, and it always shows the result of the
 conventional rule (mean + 3 SD of negatives) alongside, so that changed calls are visible.
 
@@ -33,10 +35,17 @@ as `validation/coverage.py` shows (expected per-sample false-positive rate for a
 The full table, including negatives that are normal on the raw scale, is in
 `validation/coverage_results.md`.
 
+Real negatives are not always log-normal either. In 627 negative sera measured with two
+SARS-CoV-2 IgG ELISAs (KEMIS data, `validation/kemis.py`), the log-normal rule at alpha 1%
+gave 1.8% false positives on one assay (95% interval 1.1% to 2.6% with 30 reference
+negatives) and 1.0% on the other. Adapting the shape to a small reference (Box-Cox) did not
+fix this. A reference of 99 or more negatives does: calls then use the distribution-free
+p-value, and the rate was 0.95% to 1.01% on both assays.
+
 ## Install
 
 ```
-pip install lumicall            # once released; until then: pip install .
+pip install lumicall
 pip install "lumicall[xlsx]"    # to read .xlsx exports
 ```
 
@@ -104,8 +113,18 @@ exp(m + t[1 - alpha, n - 1] * s * sqrt(1 + 1/n)), the prediction limit of Frey e
 on the log scale.
 
 The conformal p-value (1 + number of reference values >= y) / (n + 1) is valid without any
-distributional assumption but cannot fall below 1/(n + 1). When it can reach alpha
-(n >= 1/alpha - 1), the report flags samples on which it disagrees with the model.
+distributional assumption, provided reference and routine negatives come from the same
+population, but cannot fall below 1/(n + 1).
+
+**Which p-value decides.** When the conformal p-value can reach alpha (n >= 1/alpha - 1,
+that is 99 negatives at alpha 1% and 19 at alpha 5%), calls use it: the false-positive rate
+is then at most alpha for any distribution of the negatives, and the cut-off is a value of
+the reference set (the largest one when n + 1 < 2/alpha). With fewer negatives no rule can
+promise this without a distributional assumption, so calls use the t model above, whose
+rate is alpha only if ln(RLU) of negatives is normal. The report, `summary.json` and the
+command line name the rule used, and with the distribution-free rule the report notes the
+samples the model would call differently. Benjamini-Hochberg q-values use the p-value that
+decides.
 
 A sample is a retest when its wells fall on both sides of the cut-off, when a detected
 sample has a duplicate CV above 15%, or when its summary lies within 1.96 standard errors
@@ -124,24 +143,44 @@ validated LOD is flagged.
 
 ## Validation
 
-- `tests/` (31 tests): the Frey multiplier for n = 3 (3.372); the model p-value equals
+- `tests/` (43 tests): the Frey multiplier for n = 3 (3.372); the model p-value equals
   alpha at the cut-off; simulated calibration of the model p-value for n = 3, 5, 10, 30 and
   validity of the conformal p-value under heavy-tailed data; Benjamini-Hochberg against
   `scipy.stats.false_discovery_control`; recovery of the run LOD on noise-free plates with
   log-log slopes 1.0 and 0.8; reproduction of the protocol calculator on its example plate
   (cut-off 39.6 RLU; 8 detected, 34 not detected, 2 retest); plate, layout and CLI input, including semicolon-separated files with decimal commas.
-- `validation/coverage.py`: the per-sample false-positive rate of the rules above under
-  lognormal negatives and under negatives that are normal on the raw scale. lumicall holds
+- `validation/coverage.py`: the per-sample false-positive rate of the t model under
+  lognormal negatives and under negatives that are normal on the raw scale. It holds
   alpha under lognormal negatives and is conservative when negatives are normal on the raw
   scale (for example 0.35% at alpha 1% with CV 0.15 and n = 30).
+- `validation/kemis.py` (results in `validation/kemis_results.md`): 627 negative and 347
+  positive sera, two SARS-CoV-2 IgG ELISAs, reference sets drawn at random. At alpha 1%:
+  - t model (fewer than 99 negatives): 1.8% false positives on the KWTRP assay for n = 5,
+    10 and 30, 0.7% to 1.0% on the InBios assay. The share of KWTRP negatives above the
+    normal 99th percentile was 1.75% (exact 95% CI 0.88% to 3.12%).
+  - Two Box-Cox rules, specified in advance as candidate fixes for small references, failed
+    the criterion set before they were run (1.4% to 2.1% on one assay or the other).
+  - Distribution-free rule (n = 99 and 199): 0.95% to 1.01% on both assays. Sensitivity was
+    1.1 to 1.6 points lower than with the t model, except InBios at n = 99 (6.6 points),
+    where the cut-off is the single highest negative.
+  - At alpha 0.135% (the level mean + 3 SD aims at) the t model gave 0.08% to 0.41%;
+    a distribution-free rule would need 740 negatives.
 
 Note on run acceptance: the negative-matrix control is itself a negative sample, so it
 occasionally exceeds the cut-off in a valid run. In simulation (SD of ln RLU 0.15 between
 samples, well CV 3%), that check rejected 1.3% of valid runs with lumicall at alpha 1% and
 1.1% with the mean + 3 SD cut-off.
 
-## Limitations of version 0.1
+## Limitations
 
+- With fewer than 1/alpha - 1 reference negatives the false-positive rate rests on ln(RLU)
+  of negatives being normal; on one of the two KEMIS assays it was 1.8% at alpha 1%. More
+  reference negatives are the remedy: 99 at alpha 1%, better 199, so that the cut-off does
+  not rest on the single highest negative.
+- No rule protects against a reference from a different population than the routine
+  samples. In KEMIS, a reference from one cohort applied to another gave up to 16.6% false
+  positives at alpha 1% with the t model (n = 30) and 1.34% with the distribution-free
+  rule (n = 99).
 - Readings at or below the reader floor (censored values) are refused in the reference.
 - One reference per matrix; information is not yet shared between matrices or runs.
 - Optical crosstalk between wells is not modelled.

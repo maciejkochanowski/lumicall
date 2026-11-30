@@ -29,8 +29,11 @@ def cmd_reference(a: argparse.Namespace) -> int:
         print(
             f"{m.name}: n = {d['n']}, geometric mean {d['geometric_mean_rlu']:.4g} RLU, SD(ln) {d['sd_log']:.3f}, "
             f"skewness raw {d['skewness_raw']:.2f} / log {d['skewness_log']:.2f}, "
-            f"cut-off at alpha {a.alpha:g}: {m.cutoff(a.alpha):.4g} RLU (protocol mean + 3 SD: {m.protocol_cutoff:.4g})"
+            f"cut-off at alpha {a.alpha:g}: {m.cutoff(a.alpha):.4g} RLU, {m.rule(a.alpha)} "
+            f"(protocol mean + 3 SD: {m.protocol_cutoff:.4g})"
         )
+        if not m.distribution_free(a.alpha):
+            print(f"  {m.min_n_distribution_free(a.alpha)} negatives are needed for a distribution-free cut-off at alpha {a.alpha:g}")
     print(f"saved {a.out}")
     return 0
 
@@ -50,7 +53,8 @@ def cmd_run(a: argparse.Namespace) -> int:
     paths = write_outputs(res, layout, grid, a.out, source=Path(a.plate).name, source_path=a.plate)
     c = res.samples["call"].value_counts()
     print(
-        f"run {'accepted' if res.run_ok else 'REJECTED'}; cut-off {res.cutoff:.4g} RLU (protocol {res.protocol_cutoff:.4g}); "
+        f"run {'accepted' if res.run_ok else 'REJECTED'}; cut-off {res.cutoff:.4g} RLU, {res.info['decision_rule']} "
+        f"(protocol {res.protocol_cutoff:.4g}); "
         f"detected {c.get('Detected', 0)}, not detected {c.get('Not detected', 0)}, retest {c.get('Retest', 0)}; "
         f"{int(res.samples['changed_vs_protocol'].sum())} call(s) differ from the protocol rule"
     )

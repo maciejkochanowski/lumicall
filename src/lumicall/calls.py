@@ -204,9 +204,9 @@ def analyse_run(grid: np.ndarray, layout: Layout, ref: MatrixReference, settings
     p_conf = np.where(has, ref.p_conformal(np.where(np.isfinite(y), y, -1e300)), np.nan)
     df["p_model"] = p_mod
     df["p_conformal"] = p_conf
-    df["q_bh"] = benjamini_hochberg(p_mod)
-
-    informative = ref.conformal_floor <= s.alpha
+    free = ref.distribution_free(s.alpha)
+    p_dec = p_conf if free else p_mod
+    df["q_bh"] = benjamini_hochberg(p_dec)
     lc = math.log(cut)
     calls, reasons, prot_calls = [], [], []
     for i, r in df.iterrows():
@@ -226,7 +226,7 @@ def analyse_run(grid: np.ndarray, layout: Layout, ref: MatrixReference, settings
             and abs(r["_y"] - lc) < s.retest_z * s_r / math.sqrt(fin.size)
         ):
             call, note = RETEST, ["within the repeatability zone around the cut-off"]
-        elif r["p_model"] <= s.alpha:
+        elif p_dec[i] <= s.alpha:
             if np.isfinite(r["cv_percent"]) and r["cv_percent"] > s.cv_max:
                 call, note = RETEST, [f"duplicate CV {r['cv_percent']:.1f}%"]
             else:
@@ -235,8 +235,8 @@ def analyse_run(grid: np.ndarray, layout: Layout, ref: MatrixReference, settings
             call = NOT_DETECTED
         if np.any(fin <= 0):
             note.append("a well at or below the reader floor")
-        if informative and call in (DETECTED, NOT_DETECTED) and (r["p_conformal"] <= s.alpha) != (r["p_model"] <= s.alpha):
-            note.append("model and conformal p-values disagree; call depends on the normality assumption")
+        if free and call in (DETECTED, NOT_DETECTED) and (r["p_conformal"] <= s.alpha) != (r["p_model"] <= s.alpha):
+            note.append("the log-normal model would call this sample differently")
         calls.append(call)
         reasons.append("; ".join(note))
         prot_calls.append(_protocol_call(fin, pcut, s.cv_max, run_ok_protocol))
@@ -252,10 +252,13 @@ def analyse_run(grid: np.ndarray, layout: Layout, ref: MatrixReference, settings
     n_data = int((df["call"] != NO_DATA).sum())
     info = {
         "alpha": s.alpha,
+        "decision_rule": ref.rule(s.alpha),
+        "min_n_distribution_free": ref.min_n_distribution_free(s.alpha),
+        "model_cutoff": math.exp(ref.model_log_cutoff(s.alpha)),
         "multiplier_log_sd": ref.multiplier(s.alpha),
         "expected_false_positives_max": s.alpha * n_data,
         "samples_with_data": n_data,
-        "conformal_informative": informative,
+        "conformal_informative": free,
         "conformal_floor": ref.conformal_floor,
         "repeatability_sd_log": s_r,
         "repeatability_source": s_r_source,

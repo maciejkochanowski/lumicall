@@ -76,3 +76,25 @@ def test_cli_end_to_end(tmp_path, example_paths):
     for f in ("samples.csv", "controls.csv", "summary.json", "report.html"):
         assert (out / f).stat().st_size > 0
     assert main(["run", str(tmp_path / "missing.tsv"), "--reference", str(ref)]) == 1
+
+
+def test_large_reference_switches_calls_to_the_conformal_p_value(example_paths):
+    rng = np.random.default_rng(5)
+    small = read_negatives(example_paths["example_negatives.txt"]).get(None)
+    # 149 log-normal negatives and one high one (70 RLU): the conformal cut-off is that value,
+    # well above the model cut-off, so S26 (about 49 RLU) is called differently by the two rules
+    logs = np.append(rng.normal(small.mean_log, small.sd_log, 149), math.log(70.0))
+    big = MatrixReference("big", logs, np.exp(logs))
+    res = analyse_run(read_plate(example_paths["example_plate.tsv"]), anisakis_cl_elisa(), big)
+    assert res.info["decision_rule"] == "distribution-free"
+    assert res.cutoff == pytest.approx(70.0)  # k = floor(0.01 * 151 - 1) = 0: the largest value
+    assert res.info["model_cutoff"] < 45
+    s26 = res.samples.set_index("sample_id").loc["S26"]
+    assert s26["p_model"] < 0.01 and s26["call"] == "Not detected"
+    assert "log-normal model would call this sample differently" in s26["note"]
+    d = res.samples
+    det = d["call"] == "Detected"
+    assert det.sum() > 0 and (d.loc[det, "p_conformal"] <= 0.01).all() and (d.loc[det, "geo_mean"] > res.cutoff).all()
+    nd = d["call"] == "Not detected"
+    assert (d.loc[nd, "p_conformal"] > 0.01).all()
+    assert np.allclose(d["q_bh"], benjamini_hochberg(d["p_conformal"].to_numpy()), equal_nan=True)

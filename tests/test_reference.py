@@ -23,7 +23,8 @@ def test_p_model_at_cutoff_equals_alpha():
     rng = np.random.default_rng(1)
     r = ref_from(rng.normal(3, 0.2, 12))
     for a in (0.05, 0.01, 0.001):
-        assert float(r.p_model(r.log_cutoff(a))) == pytest.approx(a, rel=1e-10)
+        assert float(r.p_model(r.model_log_cutoff(a))) == pytest.approx(a, rel=1e-10)
+        assert r.log_cutoff(a) == r.model_log_cutoff(a)  # 12 negatives: too few for the conformal rule
 
 
 def test_conformal_p_value_definition():
@@ -56,6 +57,43 @@ def test_conformal_p_value_is_valid():
     p = np.array(p)
     for k in (1, 2, 5):
         assert abs(np.mean(p <= k / (n + 1)) - k / (n + 1)) < 4 * math.sqrt(0.25 / reps)
+
+
+@pytest.mark.parametrize("alpha, n_min", [(0.01, 99), (0.05, 19), (0.1, 9), (0.00135, 740)])
+def test_rule_switches_where_the_conformal_p_value_can_reach_alpha(alpha, n_min):
+    assert MatrixReference.min_n_distribution_free(alpha) == n_min
+    below = ref_from(np.linspace(0, 1, n_min - 1))
+    at = ref_from(np.linspace(0, 1, n_min))
+    assert below.rule(alpha) == "log-normal model" and at.rule(alpha) == "distribution-free"
+    assert below.conformal_floor > alpha >= at.conformal_floor - 1e-15
+
+
+@pytest.mark.parametrize("n, alpha", [(99, 0.01), (100, 0.01), (199, 0.01), (250, 0.01), (40, 0.05)])
+def test_conformal_cutoff_agrees_with_conformal_p_value_including_ties(n, alpha):
+    # integer readings give ties; test every reference value and the midpoints between them
+    rng = np.random.default_rng(n)
+    r = ref_from(np.log(rng.integers(20, 60, n).astype(float)))
+    c = r.log_cutoff(alpha)
+    u = np.unique(r.log_values)
+    ys = np.concatenate([u, (u[:-1] + u[1:]) / 2, [u[0] - 1, u[-1] + 1]])
+    detected_by_p = r.p_decision(ys, alpha) <= alpha
+    assert np.array_equal(detected_by_p, ys > c)
+    assert c in set(r.log_values)
+
+
+def test_distribution_free_rule_holds_alpha_under_heavy_tails():
+    # ln values from a t distribution with 2 degrees of freedom: the exact false-positive
+    # rate of each cut-off is computed from that distribution and averaged over reference sets
+    rng = np.random.default_rng(11)
+    n, alpha, reps = 99, 0.01, 4000
+    fp_rule, fp_model = [], []
+    for _ in range(reps):
+        r = ref_from(stats.t.rvs(2, size=n, random_state=rng))
+        fp_rule.append(stats.t.sf(r.log_cutoff(alpha), 2))
+        fp_model.append(stats.t.sf(r.model_log_cutoff(alpha), 2))
+    se = np.std(fp_rule) / math.sqrt(reps)
+    assert abs(np.mean(fp_rule) - alpha) < 4 * se  # exact value is 1/(n + 1) = alpha
+    assert np.mean(fp_model) > 1.5 * alpha  # control: the log-normal model fails on the same data
 
 
 def test_read_negatives_table_with_matrices_and_duplicates(tmp_path):

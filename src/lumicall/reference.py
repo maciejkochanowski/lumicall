@@ -14,6 +14,12 @@ Frey et al. 1998, on the log scale).
 
 The conformal p-value (1 + #{reference >= y}) / (n + 1) needs no distributional
 assumption, only exchangeability, but cannot fall below 1/(n + 1).
+
+Decision rule: when the reference is large enough for the conformal p-value to reach
+alpha (n + 1 >= 1/alpha, for example n >= 99 at alpha = 0.01), calls use the conformal
+p-value, which holds the false-positive rate at alpha whatever the shape of the negative
+distribution. With fewer negatives no rule can do that, and calls use the t model, whose
+false-positive rate is alpha only if the ln values are normal.
 """
 
 from __future__ import annotations
@@ -69,12 +75,44 @@ class MatrixReference:
         _check_alpha(alpha)
         return float(stats.t.ppf(1 - alpha, self.n - 1) * math.sqrt(1 + 1 / self.n))
 
-    def log_cutoff(self, alpha: float) -> float:
+    def distribution_free(self, alpha: float) -> bool:
+        """True when the conformal p-value can reach alpha, so calls need no distributional assumption."""
+        _check_alpha(alpha)
+        return (self.n + 1) * alpha >= 1 - 1e-9
+
+    @staticmethod
+    def min_n_distribution_free(alpha: float) -> int:
+        _check_alpha(alpha)
+        return math.ceil(1 / alpha - 1 - 1e-9)
+
+    def rule(self, alpha: float) -> str:
+        return "distribution-free" if self.distribution_free(alpha) else "log-normal model"
+
+    def model_log_cutoff(self, alpha: float) -> float:
         return self.mean_log + self.multiplier(alpha) * self.sd_log
+
+    def conformal_log_cutoff(self, alpha: float) -> float:
+        """Largest ln value that the conformal rule still calls not detected; detected means strictly above it.
+
+        p_conformal(y) <= alpha  <=>  #{reference >= y} <= k  with k = floor(alpha (n + 1) - 1)
+                                 <=>  y > the (n - k)-th smallest reference value.
+        """
+        if not self.distribution_free(alpha):
+            raise ValueError(f"{self.n} negatives are too few for a conformal cut-off at alpha {alpha}")
+        k = math.floor(alpha * (self.n + 1) - 1 + 1e-9)
+        return float(self._sorted[self.n - k - 1])
+
+    def log_cutoff(self, alpha: float) -> float:
+        """Decision cut-off on the ln scale (conformal when distribution-free, else the t model)."""
+        return self.conformal_log_cutoff(alpha) if self.distribution_free(alpha) else self.model_log_cutoff(alpha)
 
     def cutoff(self, alpha: float) -> float:
         """Decision cut-off in RLU (geometric mean of the replicate wells)."""
         return float(math.exp(self.log_cutoff(alpha)))
+
+    def p_decision(self, y_log, alpha: float) -> np.ndarray:
+        """p-value used for calls: conformal when distribution-free, else the t model."""
+        return self.p_conformal(y_log) if self.distribution_free(alpha) else self.p_model(y_log)
 
     def p_model(self, y_log) -> np.ndarray:
         """One-sided p-value of the t prediction model for log summaries y."""

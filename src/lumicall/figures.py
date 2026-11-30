@@ -122,10 +122,11 @@ def strip_plot(res: RunResult) -> str:
 
     # samples
     y1 = band_y(1) + band / 2
+    p_col = "p_conformal" if res.info["decision_rule"] == "distribution-free" else "p_model"
     for i, r in enumerate(df.itertuples()):
         v = r.geo_mean if r.geo_mean > 0 else lo
         cy = y1 + _jitter(i, len(df), band * 0.36)
-        tip = html.escape(f"{r.sample_id} ({r.wells}): {_fmt_rlu(v)} RLU, p = {r.p_model:.2g}, {r.call}")
+        tip = html.escape(f"{r.sample_id} ({r.wells}): {_fmt_rlu(v)} RLU, p = {getattr(r, p_col):.2g}, {r.call}")
         if r.call == DETECTED:
             out.append(f'<circle cx="{X(v):.1f}" cy="{cy:.1f}" r="4.4" fill="{ACC}"><title>{tip}</title></circle>')
         elif r.call == RETEST:

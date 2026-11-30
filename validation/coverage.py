@@ -5,7 +5,9 @@ with each rule, and evaluates the exact probability that a new negative sample
 exceeds it (from the true distribution), averaged over reference sets.
 
 Rules: protocol (arithmetic mean + 3 SD of raw RLU, nominal 0.135%), Frey 95%
-on raw RLU, and lumicall's log-scale prediction limit at alpha = 0.01 and 0.05.
+on raw RLU, and lumicall's log-scale t prediction limit at alpha = 0.01 and 0.05: the
+rule lumicall uses when the reference has fewer than 1/alpha - 1 negatives. With more it
+uses the conformal p-value, whose rate is exact for any distribution (validation/kemis.py).
 Run: python validation/coverage.py  (seeded; takes about a minute)
 """
 
@@ -50,8 +52,8 @@ for scenario in ("lognormal", "normal raw"):
                 cuts = {
                     "protocol": x.mean() + 3 * x.std(ddof=1),
                     "frey95": x.mean() + k95 * x.std(ddof=1),
-                    "lum01": ref.cutoff(0.01),
-                    "lum05": ref.cutoff(0.05),
+                    "lum01": math.exp(ref.model_log_cutoff(0.01)),
+                    "lum05": math.exp(ref.model_log_cutoff(0.05)),
                 }
                 for k, c in cuts.items():
                     acc[k] += exceed_prob(scenario, math.log(27), sig, c)

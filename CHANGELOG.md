@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+- Calls use the distribution-free (conformal) p-value whenever the reference has at least 1/alpha - 1 negatives
+  (99 at alpha 1%); the false-positive rate is then at most alpha for any distribution of the negatives. With fewer
+  negatives calls use the log-normal t model as before. Results of 0.1 change only for references of that size.
+- The rule used is named in the report, `summary.json` and the command line; Benjamini-Hochberg q-values use the
+  p-value that decides.
+- `validation/kemis.py`: false-positive control on 627 negative sera of two SARS-CoV-2 IgG ELISAs (KEMIS data,
+  CC BY 4.0), including two Box-Cox candidates for small references that failed a criterion set in advance, and a
+  cross-cohort check.
+
 ## 0.1.1 (2026-11-30)
 
 - Online version (`docs/index.html`, GitHub Pages): runs the released package in the browser through Pyodide; data stay local.

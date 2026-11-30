@@ -75,6 +75,7 @@ def summary(res: RunResult, ident: dict | None = None) -> dict:
         "reference_fingerprint": ident.get("reference_fingerprint", ""),
         "matrix": res.matrix,
         "alpha": res.settings.alpha,
+        "decision_rule": res.info["decision_rule"],
         "cutoff_rlu": res.cutoff,
         "protocol_cutoff_rlu": res.protocol_cutoff,
         "run_accepted": res.run_ok,
@@ -162,6 +163,8 @@ def render_html(res: RunResult, layout: Layout, grid: np.ndarray, ident: dict | 
     cnt = df["call"].value_counts()
     lod, refd = info["lod"], info["reference"]
     changed = int(df["changed_vs_protocol"].sum())
+    free = info["decision_rule"] == "distribution-free"
+    n_free = info["min_n_distribution_free"]
 
     # identification block
     ident_html = (
@@ -173,7 +176,7 @@ def render_html(res: RunResult, layout: Layout, grid: np.ndarray, ident: dict | 
         f'<dt>Reference</dt><dd>matrix {e(str(ident["matrix"]))}, {ident["reference_n"]} negatives</dd>'
         f'<dt>Layout</dt><dd>{e(ident["layout"])}</dd>'
         f'<dt>Reference SHA-256</dt><dd class="mono">{e(ident["reference_fingerprint"])}</dd>'
-        f'<dt>Settings</dt><dd>alpha {s.alpha:g}; LOD {s.lod:g} {e(s.lod_unit)}; CV max {s.cv_max:g}%; retest zone {s.retest_z:g} SE</dd>'
+        f'<dt>Settings</dt><dd>alpha {s.alpha:g}, {e(info["decision_rule"])} rule; LOD {s.lod:g} {e(s.lod_unit)}; CV max {s.cv_max:g}%; retest zone {s.retest_z:g} SE</dd>'
         "</dl>"
     )
 
@@ -195,7 +198,8 @@ def render_html(res: RunResult, layout: Layout, grid: np.ndarray, ident: dict | 
             f'<div class="acc"><b>{cnt.get(DETECTED, 0)}</b><span>detected</span></div>'
             f'<div><b>{cnt.get(NOT_DETECTED, 0)}</b><span>not detected</span></div>'
             f'<div><b>{cnt.get(RETEST, 0)}</b><span>to retest</span></div>'
-            f'<div><b>&le; {_f(info["expected_false_positives_max"], 2)}</b><span>expected false positives on this plate</span></div>'
+            f'<div><b>&le; {_f(info["expected_false_positives_max"], 2)}</b><span>expected false positives on this plate'
+            f'{"" if free else " if negatives are log-normal"}</span></div>'
             f'<div><b>{_f(lod["run_lod"], 3)}</b><span>run LOD, {e(s.lod_unit)}</span></div>'
             "</div>"
         )
@@ -211,9 +215,11 @@ def render_html(res: RunResult, layout: Layout, grid: np.ndarray, ident: dict | 
             f"<td class='n'>{_p(r.p_conformal)}</td><td>{_tag(r.call)}{'<br><span class=note>' + e(r.note) + '</span>' if r.note else ''}</td>"
             f"<td>{e(r.protocol_call)}{' <span class=chg>differs</span>' if r.changed_vs_protocol else ''}</td></tr>"
         )
+    used = '<br><span class="note">used for calls</span>'
     results = (
         '<table><thead><tr><th>Sample</th><th>Wells</th><th class="n">RLU</th><th class="n">Signal / cut-off</th>'
-        '<th class="n">p (model)</th><th class="n">p (conformal)</th><th>Result</th><th>Mean + 3 SD rule</th></tr></thead>'
+        f'<th class="n">p (model){"" if free else used}</th><th class="n">p (conformal){used if free else ""}</th>'
+        '<th>Result</th><th>Mean + 3 SD rule</th></tr></thead>'
         f"<tbody>{''.join(rows)}</tbody></table>"
     )
 
@@ -267,18 +273,32 @@ def render_html(res: RunResult, layout: Layout, grid: np.ndarray, ident: dict | 
     # appendix
     norm_warn = ""
     if refd.get("shapiro_p_log", 1) < 0.05:
-        norm_warn = (
-            '<p class="fail">The log reference values deviate from normality (Shapiro-Wilk p &lt; 0.05). '
-            "Calls near the cut-off depend on the model; compare with the conformal p-values.</p>"
+        norm_warn = '<p class="fail">The ln reference values deviate from normality (Shapiro-Wilk p &lt; 0.05). ' + (
+            "The calls do not depend on this, because they use the distribution-free p-value.</p>"
+            if free
+            else f"The calls rest on normality; with at least {n_free} negatives they would not.</p>"
         )
-    conf = (
-        f"Conformal p-values can reach {_f(info['conformal_floor'], 4)}, so they are compared with the model at alpha {s.alpha:g}; "
-        "disagreements are noted in the result column."
-        if info["conformal_informative"]
-        else f"With {refd['n']} reference negatives the conformal p-value cannot fall below {_f(info['conformal_floor'], 4)}, "
-        f"which is above alpha {s.alpha:g}. It is reported but does not change calls; at least {math.ceil(1 / s.alpha - 1)} "
-        "negatives are needed for it to do so."
-    )
+    if free:
+        rule_html = (
+            f"<p>Each sample is summarised by the mean of ln(RLU) over its wells. With {refd['n']} reference negatives the conformal "
+            f"p-value, (1 + number of reference negatives at or above the sample) / ({refd['n']} + 1), can reach alpha {s.alpha:g}, so calls use it: "
+            f"a sample is detected when it lies above <b>{_f(res.cutoff, 2)} RLU</b>, a value of the reference set. This holds the per-sample "
+            f"false-positive rate at {s.alpha:g} or below for any distribution of the negatives, provided the reference negatives and the routine "
+            "samples come from the same population (exchangeability). Benjamini-Hochberg q-values are in samples.csv.</p>"
+            f'<p class="note">For comparison, the t model on the ln scale (mean m = {_f(refd["mean_log"], 4)}, SD s = {_f(refd["sd_log"], 4)}) '
+            f"gives the cut-off exp(m + {_f(info['multiplier_log_sd'], 3)} x s) = {_f(info['model_cutoff'], 2)} RLU; samples on which it "
+            "disagrees are noted in the result column."
+        )
+    else:
+        rule_html = (
+            f"<p>Each sample is summarised by the mean of ln(RLU) over its wells. With {refd['n']} reference negatives (mean m = {_f(refd['mean_log'], 4)}, "
+            f"SD s = {_f(refd['sd_log'], 4)} on the ln scale), a new analyte-free sample follows a t distribution with {refd['n'] - 1} degrees of freedom "
+            f"after scaling by s x sqrt(1 + 1/n). The cut-off exp(m + {_f(info['multiplier_log_sd'], 3)} x s) = <b>{_f(res.cutoff, 2)} RLU</b> holds the "
+            f"per-sample false-positive rate at {s.alpha:g} only if the ln values of negatives are normal. Benjamini-Hochberg q-values are in samples.csv.</p>"
+            f'<p class="note">The distribution-free (conformal) p-value cannot fall below 1/(n + 1) = {_f(info["conformal_floor"], 4)}, '
+            f"above alpha {s.alpha:g}; it is reported but does not change calls. With at least {n_free} reference negatives calls would use it "
+            "and would no longer depend on the shape of the negative distribution."
+        )
     if np.isfinite(lod["run_lod"]):
         lod_rows = (
             f"<tr><td>Background (negative-matrix control, geometric mean)</td><td class='n'>{_f(lod['background'], 1)} RLU</td></tr>"
@@ -306,8 +326,9 @@ def render_html(res: RunResult, layout: Layout, grid: np.ndarray, ident: dict | 
 {tiles}
 <h2>Results</h2>
 {results}
-<p class="note">Signal / cut-off uses the geometric mean of the wells. p (model): probability that an analyte-free sample reads this high, from the
-reference negatives; a sample is detected when p &le; {s.alpha:g}. {changed} result(s) differ from the mean + 3 SD rule ({_f(res.protocol_cutoff, 1)} RLU).</p>
+<p class="note">Signal / cut-off uses the geometric mean of the wells. p (model): probability that an analyte-free sample reads this high under the
+log-normal t model. p (conformal): (1 + reference negatives at or above the sample) / (n + 1), without a distributional assumption.
+A sample is detected when the p-value used for calls is &le; {s.alpha:g}. {changed} result(s) differ from the mean + 3 SD rule ({_f(res.protocol_cutoff, 1)} RLU).</p>
 <div class="sign"><div>Analysed by, date</div><div>Reviewed by, date</div></div>
 <h2>Figure 1. Samples against the reference negatives and the cut-off</h2>
 {fig1}
@@ -319,11 +340,7 @@ reference negatives; a sample is detected when p &le; {s.alpha:g}. {changed} res
 <table><thead><tr><th>Control</th><th>Wells</th><th class="n">RLU</th><th class="n">Mean</th><th class="n">CV %</th><th class="n">Mean / cut-off</th></tr></thead><tbody>{ctl_rows}</tbody></table>
 <section class="appendix">
 <h2>Appendix A. Decision rule</h2>
-<p>Each sample is summarised by the mean of ln(RLU) over its wells. With {refd['n']} reference negatives (mean m = {_f(refd['mean_log'], 4)},
-SD s = {_f(refd['sd_log'], 4)} on the ln scale), a new analyte-free sample follows a t distribution with {refd['n'] - 1} degrees of freedom after
-scaling by s x sqrt(1 + 1/n). The cut-off exp(m + {_f(info['multiplier_log_sd'], 3)} x s) = <b>{_f(res.cutoff, 2)} RLU</b> holds the
-per-sample false-positive rate at {s.alpha:g} when the ln values are normal. Benjamini-Hochberg q-values are in samples.csv.</p>
-<p class="note">{conf} Retest zone: &plusmn; {s.retest_z:g} standard errors around the cut-off, with the within-pair SD on the ln scale
+{rule_html} Retest zone: &plusmn; {s.retest_z:g} standard errors around the cut-off, with the within-pair SD on the ln scale
 {_f(info['repeatability_sd_log'], 3)} from {e(info['repeatability_source'])}.</p>
 <h2>Appendix B. Reference negatives</h2>
 <div class="two"><figure>{qq_plot(res)}<figcaption>Normal quantile plot of ln(RLU). Points near the line support the model.</figcaption></figure>
