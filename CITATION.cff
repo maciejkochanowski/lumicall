@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "lumicall: calibrated calls for qualitative chemiluminescent plate immunoassays"
+type: software
+version: 0.1.0
+date-released: 2026-11-30
+license: MIT
+authors:
+  - family-names: Kochanowski
+    given-names: Maciej
+    orcid: "https://orcid.org/0000-0002-9982-3028"
+    email: maciej.kochanowski@piwet.pulawy.pl
+    affiliation: "Department of Bacteriology and Bacterial Animal Diseases, National Veterinary Research Institute, 57 Partyzantów Avenue, 24-100 Puławy, Poland"
+keywords:
+  - ELISA
+  - chemiluminescence
+  - immunoassay
+  - cut-off
+  - prediction limit
+  - conformal p-value
+references:
+  - type: article
+    title: "Development and application of novel chemiluminescence immunoassays for highly sensitive detection of Anisakis simplex proteins in thermally processed seafood"
+    authors:
+      - family-names: Kochanowski
+        given-names: Maciej
+      - family-names: Różycki
+        given-names: M.
+      - family-names: Dąbrowska
+        given-names: Joanna
+      - family-names: Karamon
+        given-names: J.
+      - family-names: Sroka
+        given-names: Jacek
+      - family-names: Antolak
+        given-names: E.
+      - family-names: Bełcik
+        given-names: A.
+      - family-names: Cencek
+        given-names: T.
+    journal: Pathogens
+    volume: 9
+    issue: 10
+    start: 777
+    year: 2020
+    doi: 10.3390/pathogens9100777
