@@ -20,7 +20,9 @@ conventional rule (mean + 3 SD of negatives) alongside, so that changed calls ar
 The default configuration is the *Anisakis simplex* chemiluminescent sandwich ELISA
 (CL-S-ELISA) protocol: Luminoskan reads, controls Blank, Neg, P10 and P1 in A1 to D2,
 samples S1 to S44 in horizontal duplicate pairs, limit of detection 0.5 ng/mL
-(Kochanowski et al. 2020, *Pathogens* 9:777). Other assays use the `duplicates` or
+(Kochanowski et al. 2020, *Pathogens* 9:777); the full laboratory protocol, with web calculators and a verification
+report, is at [github.com/maciejkochanowski/anisakis-cl-elisa](https://github.com/maciejkochanowski/anisakis-cl-elisa)
+([doi:10.5281/zenodo.24669285](https://doi.org/10.5281/zenodo.24669285)). Other assays use the `duplicates` or
 `singles` template or any layout table, with the settings described under
 [Other assays](#other-assays).
 
