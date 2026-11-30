@@ -4,7 +4,7 @@
 
 Calibrated calls for qualitative chemiluminescent plate immunoassays.
 
-**Online version: <https://maciejkochanowski.github.io/lumicall/>** runs the same code in the browser (via Pyodide);
+**Online version, no installation and no Python needed: <https://maciejkochanowski.github.io/lumicall/>** runs the same code in the browser (via Pyodide);
 plate data are not uploaded anywhere.
 
 `lumicall` reads a 96-well plate of relative light units (RLU), checks run acceptance,

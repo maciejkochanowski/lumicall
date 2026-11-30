@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-11-30)
 
 - Calls use the distribution-free (conformal) p-value whenever the reference has at least 1/alpha - 1 negatives
   (99 at alpha 1%); the false-positive rate is then at most alpha for any distribution of the negatives. With fewer
