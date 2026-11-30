@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>lumicall user guide</title>
+<meta name="description" content="Interactive user guide for lumicall: plan the plate, evaluate a run in the browser with the real program, choose settings for your assay and see how the decision rule works.">
+<style>
+:root{--ink:#1d1d1f;--mute:#6b6b70;--rule:#d9d9dd;--soft:#f4f4f6;--acc:#2a5bd7;--accs:#e8eefb;--mut:#4a6fa5;--muts:#e3eaf4;--bad:#9b2c24;--bads:#f8ecea}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:var(--ink);background:#fff}
+a{color:var(--acc)}code,pre,kbd{font:12.8px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{background:var(--soft);padding:1px 4px;border-radius:4px}
+header{border-bottom:1px solid var(--rule);background:#fff}
+header .in{max-width:1220px;margin:0 auto;padding:16px 24px 12px;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+header h1{font-size:21px;margin:0}header h1 span{color:var(--mute);font-weight:400}header nav{margin-left:auto;display:flex;gap:16px;font-size:13.5px;flex-wrap:wrap}
+.wrap{max-width:1220px;margin:0 auto;padding:0 24px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:36px}
+aside{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:22px 0}
+aside ol{list-style:none;margin:0;padding:0;counter-reset:s}aside li{counter-increment:s}
+aside a{display:block;padding:5px 8px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:13.5px}
+aside a::before{content:counter(s) ". ";color:var(--mute)}aside a.on{background:var(--soft);font-weight:600}
+aside .prog{height:3px;background:var(--soft);border-radius:2px;margin:10px 8px 0}aside .prog i{display:block;height:3px;background:var(--ink);width:0;border-radius:2px}
+main{padding:22px 0 80px;min-width:0}
+section.s{padding-top:14px;margin-bottom:40px;scroll-margin-top:8px}
+h2{font-size:21px;margin:0 0 8px}h3{font-size:16px;margin:22px 0 6px}
+p{margin:0 0 10px;max-width:820px}.lead{font-size:16px;max-width:860px}
+.mute{color:var(--mute)}.small{font-size:13px}
+.card{border:1px solid var(--rule);border-radius:10px;padding:14px 16px;margin:12px 0}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.need{border:1px solid var(--rule);border-radius:10px;padding:12px 14px}.need b{display:block;margin-bottom:3px}
+button,.btn{font:inherit;font-size:14px;border-radius:8px;padding:7px 14px;border:1px solid var(--rule);background:#fff;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
+button.primary,.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--rule);padding:6px 12px}.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:#fff}
+pre{background:var(--soft);border-radius:8px;padding:10px 12px;overflow:auto;margin:6px 0 12px;position:relative}
+pre .copy{position:absolute;top:6px;right:6px;font-size:12px;padding:3px 8px}
+table{border-collapse:collapse;font-size:13.5px}th,td{padding:4px 8px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{font-weight:600;background:var(--soft)}td.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.chg td{background:var(--muts)}
+.plate{display:grid;grid-template-columns:22px repeat(12,minmax(0,1fr));gap:3px;max-width:760px;font-family:Arial,Helvetica,sans-serif}
+.plate .h{font-size:11.5px;color:var(--mute);text-align:center;align-self:center}
+.well{aspect-ratio:1/1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10.5px;border:1.5px solid #b9b9bf;background:#fff;cursor:pointer;user-select:none;position:relative}
+.well.sample{background:#f1f1f3;border-color:#c9c9ce;color:#3a3a3f}
+.well.blank{background:#fff;border:2px solid #1d1d1f;color:#1d1d1f;font-weight:600}
+.well.neg{background:#8d8d93;border-color:#8d8d93;color:#fff;font-weight:600}
+.well.pos,.well.p10{background:#1d1d1f;border-color:#1d1d1f;color:#fff;font-weight:600}
+.well.p1{background:#fff;border:4px solid #1d1d1f;color:#1d1d1f;font-weight:600}
+.well.p1,.well.p10,.well.pos{border-radius:4px}
+.well.empty{background:#fff;border-style:dashed;color:#bbb}
+.well.sel{outline:3px solid var(--mut);outline-offset:1px}
+.well.val{border-radius:6px;font-size:10px;border:0}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--mute);margin:8px 0}
+.legend span{display:inline-flex;align-items:center;gap:5px}.legend i{width:14px;height:14px;display:inline-block;border-radius:50%}
+.info{min-height:44px;font-size:13.5px;background:var(--soft);border-radius:8px;padding:8px 12px;margin-top:8px;max-width:760px}
+.step{border:1px solid var(--rule);border-radius:10px;margin:12px 0;overflow:hidden}
+.step>.hd{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--soft)}
+.step>.hd .num{width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-size:12.5px;display:flex;align-items:center;justify-content:center;flex:none}
+.step.locked{opacity:.55}.step.done>.hd .num{background:var(--mut)}
+.step>.bd{padding:12px 14px}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:3px 14px;font-size:13.5px}.kv dt{color:var(--mute)}.kv dd{margin:0}
+.verdict{font-weight:600;padding:8px 12px;border-radius:8px;background:var(--soft);margin:6px 0}
+.verdict.bad{background:var(--bads);color:var(--bad)}
+.check{font-size:13.5px}.check b{display:inline-block;width:44px}
+#status{font-size:13.5px;color:var(--mute)}#status.err{color:var(--bad)}
+iframe{width:100%;height:900px;border:1px solid var(--rule);border-radius:8px}
+.ctrl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:end}
+.ctrl label{font-size:12.8px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
+.ctrl output{color:var(--ink);font-weight:600}
+input[type=range]{width:100%}
+.result{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+.result div{border:1px solid var(--rule);border-radius:10px;padding:10px 12px}.result b{display:block;font-size:22px}
+.result .lum{border-color:var(--mut)}
+svg text{font-family:Arial,Helvetica,sans-serif}
+.q{margin:10px 0}.q>div{font-weight:600;font-size:14px;margin-bottom:5px}
+.answer{border-left:3px solid var(--mut);padding:8px 14px;background:#fafafb;margin:12px 0}
+details{border:1px solid var(--rule);border-radius:8px;padding:8px 12px;margin:8px 0}summary{cursor:pointer;font-weight:600}
+details p{margin-top:8px}
+dl.gl dt{font-weight:600;margin-top:10px}dl.gl dd{margin:2px 0 0;max-width:820px}
+footer{border-top:1px solid var(--rule);color:var(--mute);font-size:12.5px}footer .in{max-width:1220px;margin:0 auto;padding:14px 24px 28px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}aside{display:none}.cols,.result,.ctrl{grid-template-columns:1fr 1fr}}
+@media print{aside,header nav,.noprint{display:none}.wrap{display:block}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1>lumicall <span>user guide</span></h1>
+  <span class="mute small">for lumicall 0.3.0</span>
+  <nav><a href="../">Open lumicall online</a><a href="https://github.com/maciejkochanowski/lumicall">Source code</a><a href="https://doi.org/10.5281/zenodo.24666552">Software DOI</a></nav>
+</div></header>
+
+<div class="wrap">
+<aside><ol id="toc">
+  <li><a href="#about">What lumicall does</a></li>
+  <li><a href="#plate">Plan the plate</a></li>
+  <li><a href="#try">Try it with the real program</a></li>
+  <li><a href="#assay">Settings for your assay</a></li>
+  <li><a href="#method">How the decision works</a></li>
+  <li><a href="#report">Read the report</a></li>
+  <li><a href="#own">Evaluate your own plate</a></li>
+  <li><a href="#cli">Command line</a></li>
+  <li><a href="#python">Python</a></li>
+  <li><a href="#trouble">Troubleshooting</a></li>
+  <li><a href="#glossary">Glossary</a></li>
+  <li><a href="#cite">Cite and licence</a></li>
+</ol><div class="prog"><i id="prog"></i></div></aside>
+
+<main>
+
+<section class="s" id="about">
+<h2>What lumicall does</h2>
+<p class="lead">lumicall evaluates one 96-well plate of a qualitative immunoassay, such as a chemiluminescent or colorimetric ELISA.
+It checks whether the run can be accepted, gives every sample a p-value and a call (detected, not detected or retest) with a
+false-positive rate that you choose, estimates the run's own limit of detection and writes a printable report. Next to its own
+call it always shows the result of the usual rule, mean + 3 SD of the negatives, so you can see every sample where the two differ.</p>
+<p>This guide works in your browser. Section 3 runs the real lumicall program on an example plate, so every number you see there is
+computed by the same code that evaluates your own plates. Nothing you do here is uploaded anywhere.</p>
+<div class="cols">
+  <div class="need"><b>1. A plate reading</b>The reader export with rows A to H and twelve values per row (CSV, TSV, TXT or XLSX), or a table of wells and values.</div>
+  <div class="need"><b>2. Reference negatives</b>Readings of analyte-free samples of the same matrix, processed like routine samples. At least 3; 30 or more is better, and 99 or more makes the 1% rule independent of any distribution.</div>
+  <div class="need"><b>3. The plate layout</b>Which wells hold the controls and which hold each sample. Three templates are built in; any other layout is a small table.</div>
+</div>
+</section>
+
+<section class="s" id="plate">
+<h2>Plan the plate</h2>
+<p>Choose a template. Click a well to see what it holds; samples fill the plate column by column (or column pair by column pair).
+The table you can download describes the same layout and can be edited for a layout of your own.</p>
+<div class="row" style="align-items:center;margin:8px 0">
+  <div class="seg" id="tplSeg">
+    <button data-t="anisakis" class="on">Anisakis CL-S-ELISA</button><button data-t="duplicates">Duplicates, 45 samples</button><button data-t="singles">Single wells, 93 samples</button>
+  </div>
+  <label class="small mute"><input type="checkbox" id="showOrder"> show filling order</label>
+  <button id="dlLayout" class="small">Download as layout table (CSV)</button>
+</div>
+<div class="plate" id="plateMap"></div>
+<div class="legend">
+  <span><i style="border:2px solid #1d1d1f"></i>Reagent blank</span>
+  <span><i style="background:#8d8d93"></i>Negative control</span>
+  <span><i style="background:#1d1d1f;border-radius:3px"></i>Positive control or P10 (10 x LOD)</span>
+  <span><i style="border:4px solid #1d1d1f;border-radius:3px"></i>P1, positive at the LOD</span>
+  <span><i style="background:#f1f1f3;border:1.5px solid #c9c9ce"></i>Sample</span>
+</div>
+<div class="info" id="wellInfo">Click a well.</div>
+<p class="small mute" id="tplText" style="margin-top:10px"></p>
+</section>
+
+<section class="s" id="try">
+<h2>Try it with the real program</h2>
+<p>Six short steps on a synthetic example plate of the <i>Anisakis simplex</i> CL-S-ELISA (44 samples in duplicate, 30 reference negatives).
+The first step downloads Python and lumicall into this page once; that takes about half a minute.</p>
+
+<div class="step" id="st1"><div class="hd"><span class="num">1</span><b>Start lumicall in the browser</b></div><div class="bd">
+  <button class="primary" id="start">Start lumicall</button> <span id="status">Not started.</span>
+</div></div>
+
+<div class="step locked" id="st2"><div class="hd"><span class="num">2</span><b>Look at the plate</b></div><div class="bd">
+  <p>This is what the luminometer wrote: relative light units (RLU) per well. Darker wells read higher. Hover over a well for its value and content.</p>
+  <div class="plate" id="valPlate"></div>
+  <div class="info" id="valInfo">Hover over a well.</div>
+</div></div>
+
+<div class="step locked" id="st3"><div class="hd"><span class="num">3</span><b>Check the reference negatives</b></div><div class="bd">
+  <p>The cut-off comes from analyte-free samples of the same matrix. Use the slider to see how the number of negatives changes it.
+  With fewer than 99 negatives (at alpha 1%) lumicall uses a log-normal model; with more it uses a rule that needs no model at all.</p>
+  <div class="ctrl" style="grid-template-columns:2fr 1fr">
+    <label>Negatives used: <output id="nOut">30</output><input type="range" id="nNeg" min="3" max="30" value="30"></label>
+    <label>False-positive rate per sample (alpha)<span class="seg" id="alphaSeg"><button data-a="0.001">0.1%</button><button data-a="0.01" class="on">1%</button><button data-a="0.05">5%</button></span></label>
+  </div>
+  <svg id="refPlot" viewBox="0 0 760 150" width="100%" style="max-width:760px;margin-top:8px"></svg>
+  <dl class="kv" id="refKv"></dl>
+</div></div>
+
+<div class="step locked" id="st4"><div class="hd"><span class="num">4</span><b>Evaluate the run</b></div><div class="bd">
+  <p>lumicall first checks the controls, then calls every sample.</p>
+  <button class="primary" id="runBtn">Evaluate the plate</button>
+  <div id="runOut" style="display:none">
+    <div class="verdict" id="verdict"></div>
+    <div id="checks"></div>
+    <p class="small mute" id="lodLine"></p>
+  </div>
+</div></div>
+
+<div class="step locked" id="st5"><div class="hd"><span class="num">5</span><b>Read the calls</b></div><div class="bd">
+  <p>Shaded rows are samples where lumicall and the mean + 3 SD rule disagree. Try alpha 5% in step 3 and evaluate again:
+  with 30 negatives the distribution-free rule applies and its cut-off is lower.</p>
+  <div class="row" style="margin-bottom:8px"><div class="seg" id="filt"><button data-f="all" class="on">All</button><button data-f="Detected">Detected</button><button data-f="Retest">Retest</button><button data-f="chg">Differ from mean + 3 SD</button></div></div>
+  <div style="overflow:auto;max-height:420px"><table id="sTab"></table></div>
+</div></div>
+
+<div class="step locked" id="st6"><div class="hd"><span class="num">6</span><b>Open the report</b></div><div class="bd">
+  <p>The same report you get from your own plate: print it on A4 or save it as PDF, and sign it.</p>
+  <div class="row"><button id="repShow">Show the report here</button><button id="repPrint">Print or save as PDF</button><button id="repDl">Download report.html</button><button id="csvDl">Download samples.csv</button></div>
+  <iframe id="repFrame" title="lumicall report" style="display:none;margin-top:10px"></iframe>
+</div></div>
+</section>
+
+<section class="s" id="assay">
+<h2>Settings for your assay</h2>
+<p>Answer three questions; the settings appear below, for the online page and for the command line.</p>
+<div class="card">
+  <div class="q"><div>What does the reader measure?</div><div class="seg" data-q="sig"><button data-v="rlu" class="on">Light, RLU</button><button data-v="odraw">Absorbance, raw OD</button><button data-v="odbc">Absorbance, blank-corrected OD</button></div></div>
+  <div class="q"><div>What does a positive sample do to the signal?</div><div class="seg" data-q="dir"><button data-v="higher" class="on">Raises it (direct or sandwich)</button><button data-v="lower">Lowers it (competitive or inhibition)</button></div></div>
+  <div class="q"><div>How is the plate laid out?</div><div class="seg" data-q="lay"><button data-v="anisakis" class="on">Anisakis CL-S-ELISA</button><button data-v="duplicates">Controls A1 to C2, samples in pairs</button><button data-v="singles">Controls A1 to C1, single wells</button><button data-v="table">Something else</button></div></div>
+  <div class="answer" id="assayOut"></div>
+</div>
+</section>
+
+<section class="s" id="method">
+<h2>How the decision works</h2>
+<p>A sample is called detected when its signal is unlikely for an analyte-free sample. alpha is the chance that a new analyte-free
+sample is called detected. The usual rule, mean + 3 SD, is meant to give 0.135%, but only when the negatives are normal and
+many; light readings are usually skewed. Move the sliders: the panel draws one reference set, and the numbers average the
+false-positive rate over 2000 such sets.</p>
+<div class="card">
+  <div class="ctrl">
+    <label>Reference negatives, n: <output id="mN">30</output><input type="range" id="mn" min="0" max="12" value="5"></label>
+    <label>Spread, SD of ln RLU (or CV): <output id="mS">0.30</output><input type="range" id="ms" min="0.1" max="0.8" step="0.05" value="0.3"></label>
+    <label>alpha<span class="seg" id="mA"><button data-a="0.001">0.1%</button><button data-a="0.01" class="on">1%</button><button data-a="0.05">5%</button></span></label>
+    <label>Negatives are<span class="seg" id="mShape"><button data-s="lognormal" class="on">log-normal</button><button data-s="normal">normal</button></span></label>
+  </div>
+  <svg id="mPlot" viewBox="0 0 760 190" width="100%" style="max-width:860px;margin-top:10px"></svg>
+  <div class="result">
+    <div><span class="small mute">Target</span><b id="rT">1%</b><span class="small mute">alpha you chose</span></div>
+    <div><span class="small mute">Mean + 3 SD of the negatives</span><b id="rP"></b><span class="small mute">expected false positives</span></div>
+    <div class="lum"><span class="small mute">lumicall</span><b id="rL"></b><span class="small mute" id="rRule"></span></div>
+  </div>
+  <svg id="mCurve" viewBox="0 0 760 230" width="100%" style="max-width:860px"></svg>
+  <p class="small mute">Squares: mean + 3 SD; circles: lumicall. From the marked n on, lumicall uses the distribution-free rule, whose rate is exactly
+  (k + 1)/(n + 1) for the largest k that keeps it at or below alpha; that is why the circles step below the alpha line there.</p>
+  <button id="mDraw" class="small">Draw another reference set</button>
+</div>
+<h3>The two rules lumicall uses</h3>
+<p><b>Distribution-free rule</b> (n of at least 1/alpha - 1: 99 negatives at 1%, 19 at 5%). The p-value of a sample is
+(1 + the number of negatives at or above it) / (n + 1). If the sample were itself analyte-free, every rank would be equally likely,
+so the chance of a p-value at or below alpha is at most alpha, whatever the shape of the negatives.</p>
+<p><b>Log-normal model</b> (fewer negatives). The p-value comes from the t prediction limit for a new value on the log scale
+(mean + t x SD x sqrt(1 + 1/n) of ln RLU). It holds when ln RLU of the negatives is close to normal, which the report checks with a
+normal quantile plot. With <code>--scale linear</code> the same model works on the readings themselves.</p>
+<p><b>Retest.</b> A sample whose two wells fall on opposite sides of the cut-off, whose wells differ by more than the allowed CV,
+or whose signal lies within the plate's own repeatability of the cut-off is called retest rather than forced into a decision.</p>
+</section>
+
+<section class="s" id="report">
+<h2>Read the report</h2>
+<p>The report has a first page to sign and an appendix. Open the report from step 6 next to this list.</p>
+<details open><summary>1. Identification</summary><p>Plate file and its SHA-256 checksum, the reference set and its fingerprint, the program version
+and every setting. With these a run can be traced and repeated exactly.</p></details>
+<details><summary>2. Run verdict and acceptance checks</summary><p>Accepted or rejected, with each control check. If a check fails, all samples
+are reported as "run rejected" and need a new run.</p></details>
+<details><summary>3. Samples in plate order</summary><p>For each sample: wells and readings, the summary signal, the p-value used for the call,
+the call, the call of the mean + 3 SD rule and a note (for example why a sample is retest). Rows where the two calls differ are marked.</p></details>
+<details><summary>4. Signature fields</summary><p>Performed by, checked by, date.</p></details>
+<details><summary>5. Figure 1</summary><p>Every sample and control against the reference negatives, with the decision cut-off, the retest zone and the
+mean + 3 SD line on a log axis.</p></details>
+<details><summary>6. Appendix</summary><p>The decision rule in numbers, a normal quantile plot of the reference negatives on the analysis scale and the
+calculation of the run limit of detection from the P1 and P10 controls.</p></details>
+</section>
+
+<section class="s" id="own">
+<h2>Evaluate your own plate</h2>
+<p>Open <a href="../">lumicall online</a>. Drop the plate file into box 1 and the negatives file into box 2 (or paste one value per line),
+choose the layout and signal in box 3 as found in section 4 of this guide, and press Evaluate plate. Under "Settings and sample names"
+you can change alpha, the validated LOD, the allowed duplicate CV and the retest zone, and give the samples their names in layout order.</p>
+<p>Reference negatives: use analyte-free samples of the same matrix, extracted and read like routine samples. A file with several
+matrices (a column <code>matrix</code>) gives one reference per matrix; choose one in the settings. Replicate wells of a negative go in
+columns whose names start with <code>rlu</code> or <code>od</code>.</p>
+</section>
+
+<section class="s" id="cli">
+<h2>Command line</h2>
+<p>Install once (Python 3.10 or later):</p>
+<pre><code>pip install lumicall
+pip install "lumicall[xlsx]"    # to read .xlsx exports</code></pre>
+<p>The example from section 3:</p>
+<pre><code>lumicall example --out demo
+lumicall reference demo/example_negatives.txt --out demo/reference.json
+lumicall run demo/example_plate.tsv --reference demo/reference.json --out demo/report</code></pre>
+<p><code>reference</code> stores the negatives with their summary; <code>run</code> writes <code>report.html</code>, <code>samples.csv</code>,
+<code>controls.csv</code> and <code>summary.json</code>. The exit code is 0 for an accepted run, 2 for a rejected run and 1 for an error,
+so runs can be checked in a script. The main options:</p>
+<table>
+<tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>--alpha</code></td><td>0.01</td><td>false-positive rate per sample</td></tr>
+<tr><td><code>--layout</code></td><td>anisakis</td><td><code>anisakis</code>, <code>duplicates</code>, <code>singles</code> or a layout table</td></tr>
+<tr><td><code>--scale</code></td><td>log</td><td><code>linear</code> for readings that can be 0 or negative</td></tr>
+<tr><td><code>--direction</code></td><td>higher</td><td><code>lower</code> for competitive or inhibition assays</td></tr>
+<tr><td><code>--unit</code></td><td>RLU</td><td>signal label in the report</td></tr>
+<tr><td><code>--lod</code>, <code>--lod-unit</code></td><td>0.5 ng/mL</td><td>validated LOD; P1 = LOD, P10 = 10 x LOD</td></tr>
+<tr><td><code>--cv-max</code></td><td>15</td><td>allowed duplicate CV (%)</td></tr>
+<tr><td><code>--retest-z</code></td><td>1.96</td><td>half-width of the retest zone in standard errors; 0 switches it off</td></tr>
+<tr><td><code>--repeatability-cv</code></td><td>from the plate</td><td>within-pair CV (%) from a precision study</td></tr>
+<tr><td><code>--matrix</code></td><td></td><td>matrix to use when the reference holds several</td></tr>
+<tr><td><code>--ids</code></td><td></td><td>text file with sample names, one per line, in layout order</td></tr>
+<tr><td><code>--block</code></td><td>0</td><td>which plate grid in a file that holds several reads</td></tr>
+</table>
+</section>
+
+<section class="s" id="python">
+<h2>Python</h2>
+<pre><code>from lumicall import Settings, analyse_run, get_layout, read_negatives, read_plate
+
+ref = read_negatives("negatives.csv").get(None)          # or .get("trout") for one matrix
+res = analyse_run(read_plate("plate.xlsx"), get_layout("anisakis"), ref, Settings(alpha=0.01))
+print(res.run_ok, res.cutoff)
+print(res.samples[["sample_id", "summary", "p_model", "p_conformal", "call", "protocol_call"]])</code></pre>
+<p><code>res.samples</code> and <code>res.controls</code> are pandas tables; <code>res.checks</code> lists the acceptance checks;
+<code>res.info</code> holds the decision rule, the run LOD and the reference diagnostics. <code>lumicall.report.write_outputs</code>
+writes the same files as the command line.</p>
+</section>
+
+<section class="s" id="trouble">
+<h2>Troubleshooting</h2>
+<p>Messages as lumicall prints them, and what to do.</p>
+<details><summary>no plate grid (rows A to H with 12 values) and no long table ... was found</summary><p>The file is neither a reader grid nor a
+table of wells. Export the plate as a grid with row letters in the first column, or make a table with columns <code>well</code> and <code>rlu</code> (or <code>od</code>).</p></details>
+<details><summary>found 2 plate grid(s), block 2 requested</summary><p>The file holds several reads. Choose the read with <code>--block</code> (0 is the first) or
+"Which grid in the plate file" online.</p></details>
+<details><summary>a reference value is 0 or below, so the log scale cannot be used</summary><p>Typical for blank-corrected absorbance. Use the linear scale
+(<code>--scale linear</code>, or "Can be 0 or negative" online).</p></details>
+<details><summary>at least 3 negative samples are needed</summary><p>Add negatives. Three is the technical minimum; for a useful cut-off use 30 or more.</p></details>
+<details><summary>reference holds several matrices [...]; choose one with --matrix</summary><p>The negatives file has a <code>matrix</code> column with more than one value. Name the matrix of this plate.</p></details>
+<details><summary>layout ...: well X used by both ... and ...</summary><p>The layout table gives one well two roles. Every well may appear once.</p></details>
+<details><summary>unknown role ... in well ...</summary><p>Allowed roles are blank, neg, pos, p10, p1 and sample (also negative, nc, positive and pc).</p></details>
+<details><summary>The run is rejected</summary><p>The report names the failed check. A blank or negative control above the cut-off points to contamination or too much
+detection reagent; a positive control below it or with a large CV points to reagents, coating or pipetting. Repeat the run.</p></details>
+<details><summary>Many samples are retest</summary><p>Duplicates that disagree, or many signals close to the cut-off. Check pipetting and plate sealing; the retest zone can be
+narrowed with a precision-study CV (<code>--repeatability-cv</code>) or switched off (<code>--retest-z 0</code>) if your procedure requires it.</p></details>
+<details><summary>"run LOD not estimated"</summary><p>The layout has no negative, P1 and P10 controls, or their readings do not rise in that order. The calls are not affected.</p></details>
+</section>
+
+<section class="s" id="glossary">
+<h2>Glossary</h2>
+<dl class="gl">
+<dt>alpha</dt><dd>The chance that an analyte-free sample is called detected; the per-sample false-positive rate you set (default 1%).</dd>
+<dt>Reference negatives</dt><dd>Analyte-free samples of the same matrix that define what a negative reading looks like.</dd>
+<dt>Distribution-free (conformal) p-value</dt><dd>(1 + number of negatives at or above the sample) / (n + 1). Exact for any shape of the negatives; needs at least 1/alpha - 1 of them.</dd>
+<dt>Log-normal model</dt><dd>The t prediction limit on ln RLU, used when there are fewer negatives.</dd>
+<dt>Mean + 3 SD rule</dt><dd>The conventional cut-off, always shown for comparison.</dd>
+<dt>Retest zone</dt><dd>Signals within the plate's own repeatability of the cut-off, by default 1.96 standard errors.</dd>
+<dt>P1 and P10</dt><dd>Positive controls at the validated LOD and at 10 x LOD; they give the run limit of detection.</dd>
+<dt>Run limit of detection</dt><dd>The concentration whose expected signal equals this run's cut-off, interpolated on log scales between P1 and P10.</dd>
+<dt>Matrix</dt><dd>The kind of sample (for example raw trout, canned fish); each matrix needs its own negatives.</dd>
+</dl>
+</section>
+
+<section class="s" id="cite">
+<h2>Cite and licence</h2>
+<p>Software: Kochanowski M. lumicall: calibrated calls for qualitative plate immunoassays. Zenodo. <a href="https://doi.org/10.5281/zenodo.24666552">doi:10.5281/zenodo.24666552</a>.
+The <i>Anisakis simplex</i> CL-S-ELISA protocol, with its calculators: <a href="https://doi.org/10.5281/zenodo.24669285">doi:10.5281/zenodo.24669285</a>.
+lumicall is MIT-licensed; this guide is CC BY 4.0. The example data are synthetic. Results are a decision aid; the laboratory's validated protocol decides.</p>
+</section>
+</main>
+</div>
+<footer><div class="in">lumicall user guide, Maciej Kochanowski, National Veterinary Research Institute, Puławy, Poland.</div></footer>
+
+<script src="layouts.js"></script>
+<script src="stats.js"></script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+<script>
+const LUMICALL_VERSION = "0.3.0";
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const ROWS = 'ABCDEFGH';
+const ROLE_NAME = {blank: 'Reagent blank', neg: 'Negative control', pos: 'Positive control', p10: 'Positive control, 10 x LOD', p1: 'Positive control at the LOD', sample: 'Sample', empty: 'Not used'};
+const fmt = (x, d = 3) => x == null || !isFinite(x) ? 'NA' : Math.abs(x) >= 100 ? x.toFixed(0) : x.toPrecision(d);
+const pct = x => (100 * x < 0.1 ? (100 * x).toFixed(3) : (100 * x).toFixed(2)) + '%';
+const apct = a => (100 * a).toPrecision(6).replace(/\.?0+$/, '') + '%';
+const val = v => v == null || !isFinite(v) ? 'NA' : Number.isInteger(v) ? String(v) : fmt(v, 4);
+function seg(sel, cb) { $$(sel + ' button').forEach(b => b.addEventListener('click', () => { $$(sel + ' button').forEach(x => x.classList.remove('on')); b.classList.add('on'); cb(b); })); }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+
+/* ---------- table of contents ---------- */
+const secs = $$('section.s');
+function onScroll() {
+  let cur = secs[0];
+  for (const s of secs) if (s.getBoundingClientRect().top < 140) cur = s;
+  $$('#toc a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + cur.id));
+  const h = document.documentElement; $('#prog').style.width = (100 * h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)) + '%';
+}
+document.addEventListener('scroll', onScroll, {passive: true}); onScroll();
+function addCopy(p) { const b = document.createElement('button'); b.className = 'copy'; b.textContent = 'Copy';
+  b.addEventListener('click', () => { navigator.clipboard && navigator.clipboard.writeText(p.querySelector('code').innerText); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1200); }); p.appendChild(b); }
+$$('pre').forEach(addCopy);
+
+/* ---------- plate planner ---------- */
+const TPL_TEXT = {
+  anisakis: 'Anisakis CL-S-ELISA: reagent blank, negative matrix, P10 and P1 in duplicate in A1 to D2; samples S1 to S44 in horizontal pairs from E1, down each column pair.',
+  duplicates: 'Duplicates: blank, negative and positive control in duplicate in A1 to C2; samples S1 to S45 in horizontal pairs from D1, down each column pair.',
+  singles: 'Single wells: blank, negative and positive control in A1 to C1; samples S1 to S93 in single wells from D1, down each column.'
+};
+let tpl = 'anisakis', selWell = null;
+function wellName(i) { return ROWS[Math.floor(i / 12)] + (i % 12 + 1); }
+function drawPlan() {
+  const L = LAYOUTS[tpl], order = $('#showOrder').checked, box = $('#plateMap');
+  let h = '<div></div>' + [...Array(12)].map((_, c) => `<div class="h">${c + 1}</div>`).join('');
+  for (let r = 0; r < 8; r++) {
+    h += `<div class="h">${ROWS[r]}</div>`;
+    for (let c = 0; c < 12; c++) {
+      const i = r * 12 + c, [role, lab] = L[i];
+      let txt = lab;
+      if (order && role === 'sample') txt = lab.replace('S', '');
+      h += `<div class="well ${role}${selWell === i ? ' sel' : ''}" data-i="${i}" title="${wellName(i)}">${esc(txt)}</div>`;
+    }
+  }
+  box.innerHTML = h;
+  $$('#plateMap .well').forEach(w => w.addEventListener('click', () => { selWell = +w.dataset.i; drawPlan(); infoWell(selWell); }));
+  $('#tplText').textContent = TPL_TEXT[tpl];
+}
+function infoWell(i) {
+  const L = LAYOUTS[tpl], [role, lab] = L[i];
+  const same = L.map((x, k) => x[0] === role && x[1] === lab ? wellName(k) : null).filter(Boolean);
+  $('#wellInfo').innerHTML = `<b>${wellName(i)}</b>: ${ROLE_NAME[role]}${role === 'sample' ? ' ' + esc(lab) : ''}. ` +
+    (same.length > 1 ? `Its wells: ${same.join(', ')}; lumicall averages them on the log scale (geometric mean).` : 'A single well.');
+}
+seg('#tplSeg', b => { tpl = b.dataset.t; selWell = null; $('#wellInfo').textContent = 'Click a well.'; drawPlan(); });
+$('#showOrder').addEventListener('change', drawPlan);
+$('#dlLayout').addEventListener('click', () => {
+  const L = LAYOUTS[tpl], lines = ['well,role,sample_id'];
+  L.forEach(([role, lab], i) => { if (role !== 'empty') lines.push(`${wellName(i)},${role},${role === 'sample' ? lab : ''}`); });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], {type: 'text/csv'}));
+  a.download = `layout_${tpl}.csv`; a.click();
+});
+drawPlan();
+
+/* ---------- live walkthrough ---------- */
+let py = null, S = {n: 30, alpha: 0.01, plate: null, ref: null, run: null, report: null, csv: null};
+function status(m, err) { const s = $('#status'); s.textContent = m; s.className = err ? 'err' : ''; }
+function unlock(k) { for (let i = 2; i <= k; i++) $('#st' + i).classList.remove('locked'); for (let i = 1; i < k; i++) $('#st' + i).classList.add('done'); }
+const PYCODE = `
+import json, math
+from lumicall import read_plate, read_negatives, get_layout, analyse_run, Settings
+from lumicall.cli import main as _main
+from lumicall.report import write_outputs
+_main(['example', '--out', '/ex'])
+GRID = read_plate('/ex/example_plate.tsv')
+NEG = [float(l) for l in open('/ex/example_negatives.txt') if l.strip()]
+LAYOUT = get_layout('anisakis')
+
+def _f(x):
+    try:
+        x = float(x)
+    except (TypeError, ValueError):
+        return None
+    return x if math.isfinite(x) else None
+
+def g_plate():
+    return json.dumps([[_f(v) for v in row] for row in GRID])
+
+def _ref(n):
+    path = '/ex/neg_%d.txt' % n
+    with open(path, 'w') as fh:
+        fh.write('\\n'.join(repr(v) for v in NEG[:n]) + '\\n')
+    return read_negatives(path).get(None)
+
+def g_ref(n, alpha):
+    m = _ref(n)
+    d = m.diagnostics()
+    return json.dumps({'values': NEG[:n], 'n': m.n, 'cutoff': _f(m.cutoff(alpha)), 'rule': m.rule(alpha),
+        'protocol': _f(m.protocol_cutoff), 'min_n': m.min_n_distribution_free(alpha), 'gm': _f(d['geometric_mean_rlu']),
+        'sdlog': _f(d['sd_log']), 'skew_raw': _f(d['skewness_raw']), 'skew_log': _f(d['skewness_log']),
+        'shapiro_raw': _f(d['shapiro_p_raw']), 'shapiro_log': _f(d['shapiro_p_log'])})
+
+def g_run(n, alpha):
+    m = _ref(n)
+    res = analyse_run(GRID, LAYOUT, m, Settings(alpha=alpha))
+    write_outputs(res, LAYOUT, GRID, '/out', source='example_plate.tsv', source_path='/ex/example_plate.tsv')
+    s = res.samples
+    rows = []
+    for r in s.to_dict('records'):
+        rows.append({'id': r['sample_id'], 'wells': r['wells'], 'rlu': r['rlu'], 'summary': _f(r['summary']), 'cv': _f(r['cv_percent']),
+            'p_model': _f(r['p_model']), 'p_conf': _f(r['p_conformal']), 'call': r['call'], 'prot': r['protocol_call'],
+            'note': r['note'] if isinstance(r['note'], str) else '', 'chg': bool(r['changed_vs_protocol'])})
+    c = s['call'].value_counts()
+    lod = res.info['lod']
+    return json.dumps({'run_ok': res.run_ok, 'cutoff': _f(res.cutoff), 'protocol': _f(res.protocol_cutoff), 'rule': res.info['decision_rule'],
+        'checks': [[t, bool(ok)] for t, ok in res.checks], 'samples': rows, 'n_det': int(c.get('Detected', 0)),
+        'n_not': int(c.get('Not detected', 0)), 'n_ret': int(c.get('Retest', 0)), 'n_chg': int(s['changed_vs_protocol'].sum()),
+        'run_lod': _f(lod.get('run_lod')), 'lod_note': lod.get('note', ''),
+        'controls': [{'control': r['control'], 'wells': r['wells'], 'rlu': r['rlu']} for r in res.controls.to_dict('records')]})
+import lumicall
+`;
+async function startPy() {
+  $('#start').disabled = true;
+  try {
+    status('Loading Python (first time only)...');
+    const t0 = performance.now();
+    py = await loadPyodide();
+    await py.loadPackage(['micropip', 'numpy', 'scipy', 'pandas']);
+    const wheel = new URLSearchParams(location.search).get('wheel');
+    status('Installing lumicall...');
+    await py.pyimport('micropip').install(wheel ? new URL(wheel, location.href).href : 'lumicall==' + LUMICALL_VERSION);
+    py.runPython(PYCODE);
+    status('lumicall ' + py.runPython('lumicall.__version__') + ' is running in this page (' + ((performance.now() - t0) / 1000).toFixed(0) + ' s).');
+    S.plate = JSON.parse(py.globals.get('g_plate')());
+    drawValPlate(); refresh(); unlock(4);
+  } catch (e) { console.error(e); status('Could not start: ' + (e && e.message || e), true); $('#start').disabled = false; }
+}
+$('#start').addEventListener('click', startPy);
+
+function drawValPlate() {
+  const g = S.plate, L = LAYOUTS.anisakis, lv = g.flat().filter(v => v > 0).map(Math.log);
+  const lo = Math.min(...lv), hi = Math.max(...lv);
+  let h = '<div></div>' + [...Array(12)].map((_, c) => `<div class="h">${c + 1}</div>`).join('');
+  for (let r = 0; r < 8; r++) { h += `<div class="h">${ROWS[r]}</div>`;
+    for (let c = 0; c < 12; c++) { const v = g[r][c], t = v > 0 ? (Math.log(v) - lo) / (hi - lo) : 0;
+      const grey = Math.round(245 - 205 * t), fg = t > 0.5 ? '#fff' : '#1d1d1f';
+      h += `<div class="well val" data-i="${r * 12 + c}" style="background:rgb(${grey},${grey},${grey + 2});color:${fg}">${val(v)}</div>`; } }
+  $('#valPlate').innerHTML = h;
+  $$('#valPlate .well').forEach(w => w.addEventListener('mouseenter', () => { const i = +w.dataset.i, [role, lab] = L[i];
+    $('#valInfo').innerHTML = `<b>${wellName(i)}</b>: ${val(g[Math.floor(i / 12)][i % 12])} RLU, ${ROLE_NAME[role]}${role === 'sample' ? ' ' + lab : ''}`; }));
+}
+
+function axisLog(x, lo, hi, x0, x1) { return x0 + (Math.log(x) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)) * (x1 - x0); }
+function ticks(lo, hi) {
+  const pick = ms => { const t = []; for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) for (const m of ms) { const v = +(m * 10 ** e).toPrecision(6); if (v >= lo && v <= hi) t.push(v); } return t; };
+  const t = pick([1, 2, 5]); return t.length >= 3 ? t : pick([1, 1.5, 2, 3, 4, 5, 6, 7, 8, 9]);
+}
+function drawRef(R) {
+  const vals = R.values, all = vals.concat([R.cutoff, R.protocol]);
+  const lo = Math.min(...all) * 0.85, hi = Math.max(...all) * 1.15, X = v => axisLog(v, lo, hi, 40, 740);
+  let s = `<line x1="40" y1="110" x2="740" y2="110" stroke="#1d1d1f"/>`;
+  for (const t of ticks(lo, hi)) s += `<line x1="${X(t)}" y1="110" x2="${X(t)}" y2="115" stroke="#1d1d1f"/><text x="${X(t)}" y="129" font-size="11" text-anchor="middle" fill="#1d1d1f">${t}</text>`;
+  s += `<text x="740" y="146" font-size="11" text-anchor="end" fill="#6b6b70">RLU of the reference negatives, log scale</text>`;
+  const sorted = vals.slice().sort((a, b) => a - b), stack = {};
+  for (const v of sorted) { const k = Math.round(X(v) / 7); stack[k] = (stack[k] || 0) + 1;
+    s += `<circle cx="${X(v)}" cy="${102 - 8 * (stack[k] - 1)}" r="3.6" fill="#8d8d93"/>`; }
+  s += `<line x1="${X(R.protocol)}" y1="22" x2="${X(R.protocol)}" y2="110" stroke="#1d1d1f" stroke-dasharray="4 3"/>`;
+  s += `<line x1="${X(R.cutoff)}" y1="22" x2="${X(R.cutoff)}" y2="110" stroke="#4a6fa5" stroke-width="2"/>`;
+  const left = X(R.cutoff) < X(R.protocol);
+  s += `<text x="${X(R.cutoff) + (left ? -5 : 5)}" y="16" font-size="11.5" fill="#4a6fa5" text-anchor="${left ? 'end' : 'start'}">lumicall cut-off ${fmt(R.cutoff, 4)}</text>`;
+  s += `<text x="${X(R.protocol) + (left ? 5 : -5)}" y="30" font-size="11.5" fill="#1d1d1f" text-anchor="${left ? 'start' : 'end'}">mean + 3 SD ${fmt(R.protocol, 4)}</text>`;
+  $('#refPlot').innerHTML = s;
+  $('#refKv').innerHTML = `<dt>Negatives</dt><dd>${R.n}</dd><dt>Geometric mean, SD of ln RLU</dt><dd>${fmt(R.gm, 4)} RLU, ${R.sdlog.toFixed(3)}</dd>
+    <dt>Skewness, raw and log</dt><dd>${R.skew_raw.toFixed(2)} and ${R.skew_log.toFixed(2)}</dd>
+    <dt>Shapiro-Wilk p, raw and log</dt><dd>${fmt(R.shapiro_raw, 2)} and ${fmt(R.shapiro_log, 2)}</dd>
+    <dt>Decision rule</dt><dd>${R.rule}${R.rule === 'distribution-free' ? '' : ` (the distribution-free rule needs ${R.min_n} negatives at alpha ${apct(S.alpha)})`}</dd>
+    <dt>Cut-off</dt><dd>${fmt(R.cutoff, 4)} RLU; mean + 3 SD gives ${fmt(R.protocol, 4)} RLU</dd>`;
+}
+function refresh() {
+  if (!py) return;
+  S.ref = JSON.parse(py.globals.get('g_ref')(S.n, S.alpha)); drawRef(S.ref);
+  if (S.run) $('#runBtn').textContent = 'Evaluate again with these negatives and alpha';
+}
+$('#nNeg').addEventListener('input', () => { S.n = +$('#nNeg').value; $('#nOut').textContent = S.n; refresh(); });
+seg('#alphaSeg', b => { S.alpha = +b.dataset.a; refresh(); });
+
+let filter = 'all';
+function drawTable() {
+  const R = S.run; if (!R) return;
+  const rows = R.samples.filter(r => filter === 'all' || (filter === 'chg' ? r.chg : r.call === filter));
+  const mark = c => c === 'Detected' ? '&#9632; ' : c === 'Retest' ? '&#9670; ' : c === 'Not detected' ? '&#9675; ' : '';
+  $('#sTab').innerHTML = '<tr><th>Sample</th><th>Wells</th><th>RLU</th><th>Summary</th><th>p-value used</th><th>lumicall</th><th>Mean + 3 SD</th><th>Note</th></tr>' +
+    rows.map(r => `<tr class="${r.chg ? 'chg' : ''}"><td>${esc(r.id)}</td><td>${r.wells}</td><td>${r.rlu}</td><td class="n">${fmt(r.summary, 4)}</td>
+      <td class="n">${R.rule === 'distribution-free' ? fmt(r.p_conf, 3) : (r.p_model < 1e-4 ? r.p_model.toExponential(1) : fmt(r.p_model, 3))}</td>
+      <td>${mark(r.call)}${r.call}</td><td>${mark(r.prot)}${r.prot}</td><td class="small">${esc(r.note)}</td></tr>`).join('') +
+    (rows.length ? '' : '<tr><td colspan="8" class="mute">No samples in this group.</td></tr>');
+}
+seg('#filt', b => { filter = b.dataset.f; drawTable(); });
+$('#runBtn').addEventListener('click', () => {
+  if (!py) return;
+  $('#runBtn').disabled = true;
+  setTimeout(() => {
+    try {
+      const R = S.run = JSON.parse(py.globals.get('g_run')(S.n, S.alpha));
+      const v = $('#verdict');
+      v.textContent = `Run ${R.run_ok ? 'accepted' : 'rejected'}: cut-off ${fmt(R.cutoff, 4)} RLU (${R.rule}), mean + 3 SD ${fmt(R.protocol, 4)} RLU. ` +
+        `Detected ${R.n_det}, not detected ${R.n_not}, retest ${R.n_ret}; ${R.n_chg} call(s) differ from the mean + 3 SD rule.`;
+      v.classList.toggle('bad', !R.run_ok);
+      $('#checks').innerHTML = R.checks.map(([t, ok]) => `<div class="check"><b>${ok ? 'pass' : 'FAIL'}</b>${esc(t)}</div>`).join('');
+      $('#lodLine').textContent = R.run_lod != null ? `Run limit of detection ${fmt(R.run_lod, 3)} ng/mL (validated 0.5 ng/mL), from the P1 and P10 controls.` : R.lod_note;
+      $('#runOut').style.display = 'block';
+      S.report = py.FS.readFile('/out/report.html', {encoding: 'utf8'}); S.csv = py.FS.readFile('/out/samples.csv', {encoding: 'utf8'});
+      if ($('#repFrame').style.display !== 'none') $('#repFrame').srcdoc = S.report;
+      drawTable(); unlock(6); $('#runBtn').textContent = 'Evaluate again';
+    } catch (e) { console.error(e); $('#verdict').textContent = 'Error: ' + (e && e.message || e); $('#runOut').style.display = 'block'; }
+    finally { $('#runBtn').disabled = false; }
+  }, 20);
+});
+function dl(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); }
+$('#repShow').addEventListener('click', () => { if (!S.report) return; const f = $('#repFrame'); f.srcdoc = S.report; f.style.display = 'block'; });
+$('#repPrint').addEventListener('click', () => { if (!S.report) return; const f = $('#repFrame'); if (f.style.display === 'none') { f.srcdoc = S.report; f.style.display = 'block'; f.onload = () => f.contentWindow.print(); } else f.contentWindow.print(); });
+$('#repDl').addEventListener('click', () => S.report && dl('report.html', S.report, 'text/html'));
+$('#csvDl').addEventListener('click', () => S.csv && dl('samples.csv', S.csv, 'text/csv'));
+
+/* ---------- assay chooser ---------- */
+const A = {sig: 'rlu', dir: 'higher', lay: 'anisakis'};
+function drawAssay() {
+  const linear = A.sig === 'odbc', unit = A.sig === 'rlu' ? 'RLU' : 'OD';
+  const layName = {anisakis: 'Anisakis CL-S-ELISA', duplicates: 'Duplicates, 45 samples', singles: 'Single wells, 93 samples', table: 'Layout table (file)'}[A.lay];
+  const cli = ['lumicall run plate.csv --reference negatives.txt'];
+  if (A.lay !== 'anisakis') cli.push('--layout ' + (A.lay === 'table' ? 'my_layout.csv' : A.lay));
+  if (linear) cli.push('--scale linear'); if (A.dir === 'lower') cli.push('--direction lower'); if (unit !== 'RLU') cli.push('--unit ' + unit);
+  let notes = [];
+  if (linear) notes.push('Blank-corrected readings can be 0 or negative, so lumicall works on the readings themselves (linear scale) and summarises a sample by the arithmetic mean of its wells.');
+  else notes.push('Readings are above 0, so lumicall works on the log scale and summarises a sample by the geometric mean of its wells.');
+  if (A.dir === 'lower') notes.push('A sample is detected when its signal falls below the cut-off; the comparison rule is mean \u2212 3 SD. The reagent blank reads low in such assays, so it is not used for run acceptance.');
+  if (A.lay === 'table') notes.push('Make a table with columns well, role and sample_id (download one from section 2 and edit it). Every control is optional; without controls there is no run acceptance check.');
+  if (A.lay !== 'anisakis') notes.push('The run limit of detection needs negative, P1 and P10 controls, which only the Anisakis layout or your own table can provide.');
+  $('#assayOut').innerHTML = `<b>Online:</b> Plate layout "${layName}", Signal "${linear ? 'Can be 0 or negative (linear scale)' : 'Above 0 (log scale)'}", Detected when the signal is "${A.dir}", unit "${unit}".
+    <pre><code>${cli.join(' \\\n    ')}</code></pre><p class="small">${notes.join(' ')}</p>`;
+  addCopy($('#assayOut pre'));
+}
+$$('.seg[data-q]').forEach(g => g.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+  g.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on'); A[g.dataset.q] = b.dataset.v; drawAssay(); })));
+drawAssay();
+
+/* ---------- method explorer ---------- */
+const NS = [5, 10, 15, 20, 30, 50, 75, 99, 120, 150, 199, 250, 300];
+const M = {n: 30, sig: 0.3, alpha: 0.01, shape: 'lognormal', seed: 1};
+function rangeX(v, lo, hi, x0, x1) { return x0 + (v - lo) / (hi - lo) * (x1 - x0); }
+function drawMethod() {
+  $('#mN').textContent = M.n; $('#mS').textContent = M.sig.toFixed(2);
+  const mu = Math.log(27), r = LS.rng(1000 + M.seed), x = LS.draw(r, M.shape, mu, M.sig, M.n), c = LS.cutoffs(x, M.alpha);
+  // one reference set against the true distribution
+  const q = p => M.shape === 'lognormal' ? Math.exp(mu + M.sig * p) : Math.exp(mu) * (1 + M.sig * p);
+  const lo = Math.max(1, Math.min(q(-3.3), ...x)), hi = Math.max(q(4.2), c.protocol, c.lum, ...x) * 1.05;
+  const X = v => axisLog(Math.max(v, lo), lo, hi, 40, 740);
+  let s = '', path = '';
+  for (let i = 0; i <= 200; i++) { const v = Math.exp(Math.log(lo) + i / 200 * (Math.log(hi) - Math.log(lo)));
+    const dens = M.shape === 'lognormal' ? Math.exp(-0.5 * ((Math.log(v) - mu) / M.sig) ** 2) : Math.exp(-0.5 * ((v / Math.exp(mu) - 1) / M.sig) ** 2) * v / Math.exp(mu);
+    path += (i ? 'L' : 'M') + X(v).toFixed(1) + ',' + (140 - 95 * dens).toFixed(1); }
+  const dmax = 1; s += `<path d="${path}" fill="none" stroke="#b9b9bf" stroke-width="1.5"/>`;
+  s += `<line x1="40" y1="140" x2="740" y2="140" stroke="#1d1d1f"/>`;
+  for (const t of ticks(lo, hi)) s += `<line x1="${X(t)}" y1="140" x2="${X(t)}" y2="145" stroke="#1d1d1f"/><text x="${X(t)}" y="159" font-size="11" text-anchor="middle">${t}</text>`;
+  s += `<text x="740" y="178" font-size="11" text-anchor="end" fill="#6b6b70">RLU, log scale; grey curve: all analyte-free samples; dots: the ${M.n} negatives drawn</text>`;
+  for (const v of x) s += `<line x1="${X(v)}" y1="133" x2="${X(v)}" y2="140" stroke="#1d1d1f" stroke-opacity=".55"/>`;
+  s += `<line x1="${X(c.protocol)}" y1="22" x2="${X(c.protocol)}" y2="140" stroke="#1d1d1f" stroke-dasharray="4 3"/>`;
+  s += `<line x1="${X(c.lum)}" y1="22" x2="${X(c.lum)}" y2="140" stroke="#4a6fa5" stroke-width="2"/>`;
+  const left = X(c.lum) < X(c.protocol);
+  s += `<text x="${X(c.lum) + (left ? -5 : 5)}" y="16" font-size="11.5" fill="#4a6fa5" text-anchor="${left ? 'end' : 'start'}">lumicall</text>`;
+  s += `<text x="${X(c.protocol) + (left ? 5 : -5)}" y="30" font-size="11.5" text-anchor="${left ? 'start' : 'end'}">mean + 3 SD</text>`;
+  $('#mPlot').innerHTML = s;
+  const R = LS.rates(M.shape, M.sig, M.n, M.alpha, 2000, 7);
+  $('#rT').textContent = apct(M.alpha); $('#rP').textContent = pct(R.protocol); $('#rL').textContent = pct(R.lum);
+  $('#rRule').textContent = R.free ? 'distribution-free rule' : `log-normal model (distribution-free from ${Math.ceil(1 / M.alpha - 1 - 1e-9)} negatives)`;
+  drawCurve();
+}
+let curveKey = '', curveData = null;
+function drawCurve() {
+  const key = [M.sig, M.alpha, M.shape].join();
+  if (key !== curveKey) { curveKey = key; curveData = NS.map(n => ({n, ...LS.rates(M.shape, M.sig, n, M.alpha, 1500, 11)})); }
+  const ymax = Math.max(M.alpha * 2, ...curveData.map(d => Math.max(d.protocol, d.lum))) * 1.1;
+  const X = n => axisLog(n, 4, 330, 70, 740), Y = v => 190 - v / ymax * 165;
+  let s = `<line x1="70" y1="190" x2="740" y2="190" stroke="#1d1d1f"/><line x1="70" y1="25" x2="70" y2="190" stroke="#1d1d1f"/>`;
+  for (const n of [5, 10, 20, 50, 100, 200, 300]) s += `<line x1="${X(n)}" y1="190" x2="${X(n)}" y2="195" stroke="#1d1d1f"/><text x="${X(n)}" y="208" font-size="11" text-anchor="middle">${n}</text>`;
+  const step = ymax > 0.1 ? 0.02 : ymax > 0.04 ? 0.01 : ymax > 0.01 ? 0.005 : 0.001;
+  for (let v = 0; v <= ymax + 1e-12; v += step) s += `<line x1="65" y1="${Y(v)}" x2="70" y2="${Y(v)}" stroke="#1d1d1f"/><text x="61" y="${Y(v) + 4}" font-size="11" text-anchor="end">${(100 * v).toFixed(step < 0.01 ? 1 : 0)}%</text>`;
+  s += `<text x="740" y="226" font-size="11" text-anchor="end" fill="#6b6b70">reference negatives, n (log scale)</text>`;
+  s += `<text x="14" y="108" font-size="11" fill="#6b6b70" transform="rotate(-90 14 108)" text-anchor="middle">false positives per new negative</text>`;
+  s += `<line x1="70" y1="${Y(M.alpha)}" x2="740" y2="${Y(M.alpha)}" stroke="#8d8d93" stroke-width="1"/><text x="736" y="${Y(M.alpha) - 5}" font-size="11" text-anchor="end" fill="#6b6b70">alpha</text>`;
+  const free = Math.ceil(1 / M.alpha - 1 - 1e-9);
+  if (free <= 330) s += `<line x1="${X(free)}" y1="25" x2="${X(free)}" y2="190" stroke="#d9d9dd"/><text x="${X(free) + 4}" y="36" font-size="11" fill="#6b6b70">distribution-free from n = ${free}</text>`;
+  const line = (k, col, dash) => `<path d="${curveData.map((d, i) => (i ? 'L' : 'M') + X(d.n).toFixed(1) + ',' + Y(d[k]).toFixed(1)).join('')}" fill="none" stroke="${col}" stroke-width="1.8" ${dash ? 'stroke-dasharray="5 3"' : ''}/>`;
+  s += line('protocol', '#1d1d1f', true) + line('lum', '#4a6fa5', false);
+  for (const d of curveData) { s += `<rect x="${X(d.n) - 3}" y="${Y(d.protocol) - 3}" width="6" height="6" fill="#1d1d1f"/><circle cx="${X(d.n)}" cy="${Y(d.lum)}" r="3.4" fill="#4a6fa5"/>`; }
+  s += `<line x1="${X(M.n)}" y1="25" x2="${X(M.n)}" y2="190" stroke="#4a6fa5" stroke-opacity=".35" stroke-width="6"/>`;
+  s += `<rect x="470" y="48" width="9" height="9" fill="#1d1d1f"/><text x="485" y="57" font-size="11.5">mean + 3 SD</text><circle cx="475" cy="70" r="4" fill="#4a6fa5"/><text x="485" y="74" font-size="11.5">lumicall</text>`;
+  $('#mCurve').innerHTML = s;
+}
+const NSL = [3, 5, 8, 10, 15, 20, 30, 50, 75, 99, 150, 200, 300];
+$('#mn').max = NSL.length - 1; $('#mn').value = NSL.indexOf(30);
+$('#mn').addEventListener('input', () => { M.n = NSL[+$('#mn').value]; drawMethod(); });
+$('#ms').addEventListener('input', () => { M.sig = +$('#ms').value; drawMethod(); });
+seg('#mA', b => { M.alpha = +b.dataset.a; drawMethod(); });
+seg('#mShape', b => { M.shape = b.dataset.s; drawMethod(); });
+$('#mDraw').addEventListener('click', () => { M.seed++; drawMethod(); });
+drawMethod();
+</script>
+</body>
+</html>

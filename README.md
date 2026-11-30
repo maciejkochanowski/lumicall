@@ -8,6 +8,9 @@ direct, sandwich or competitive.
 **Online version, no installation and no Python needed: <https://maciejkochanowski.github.io/lumicall/>** runs the same code in the browser (via Pyodide);
 plate data are not uploaded anywhere.
 
+**Interactive user guide: <https://maciejkochanowski.github.io/lumicall/guide/>** plans the plate, runs lumicall on an example
+plate step by step, picks the settings for your assay and shows how the decision rule behaves.
+
 `lumicall` reads a 96-well plate of readings (relative light units, optical density or any
 other signal), checks run acceptance,
 and gives every sample a p-value and a call (detected, not detected, retest) whose
