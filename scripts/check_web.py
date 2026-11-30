@@ -41,7 +41,10 @@ def main() -> int:
         pg.on("console", lambda m: print("console:", m.text) if m.type == "error" else None)
         pg.goto(url)
         pg.click("#example")
-        pg.wait_for_function("document.querySelector('#status').textContent.startsWith('Example loaded')", timeout=300_000)
+        pg.wait_for_function("!document.querySelector('#example').disabled", timeout=300_000)
+        if not pg.inner_text("#status").startswith("Example loaded"):
+            print("example not loaded:", pg.inner_text("#status"), pg.inner_text("#err"))
+            return 1
         pg.click("#run")
         pg.wait_for_selector("#out", state="visible", timeout=120_000)
         msg = pg.inner_text("#outMsg")
