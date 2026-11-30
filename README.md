@@ -10,6 +10,7 @@ plate data are not uploaded anywhere.
 
 **Interactive user guide: <https://maciejkochanowski.github.io/lumicall/guide/>** plans the plate, runs lumicall on an example
 plate step by step, picks the settings for your assay and shows how the decision rule behaves.
+The same guide as a PDF user manual: [doi:10.5281/zenodo.24670823](https://doi.org/10.5281/zenodo.24670823).
 
 `lumicall` reads a 96-well plate of readings (relative light units, optical density or any
 other signal), checks run acceptance,
