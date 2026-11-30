@@ -232,8 +232,8 @@ crosstalk check from a calibration plate, and a POD curve with LOD95 in the vali
 
 ## Citation
 
-If you use lumicall, cite the software, doi:10.5281/zenodo.24666552 (all versions; version 0.2.0 is
-doi:10.5281/zenodo.24667766, version 0.1.1 is doi:10.5281/zenodo.24667115, version 0.1.0 is doi:10.5281/zenodo.24666553, see `CITATION.cff`) and, for the default assay,
+If you use lumicall, cite the software, doi:10.5281/zenodo.24666552 (all versions; version 0.3.0 is
+doi:10.5281/zenodo.24668437, version 0.2.0 is doi:10.5281/zenodo.24667766, version 0.1.1 is doi:10.5281/zenodo.24667115, version 0.1.0 is doi:10.5281/zenodo.24666553, see `CITATION.cff`) and, for the default assay,
 Kochanowski M, et al. (2020) *Pathogens* 9(10):777, doi:10.3390/pathogens9100777.
 
 Frey A, Di Canzio J, Zurakowski D (1998) A statistically defined endpoint titer
