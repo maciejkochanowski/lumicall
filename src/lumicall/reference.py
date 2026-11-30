@@ -114,6 +114,13 @@ class MatrixReference:
             d["shapiro_p_log"] = float(stats.shapiro(self.log_values).pvalue)
         return d
 
+    def fingerprint(self) -> str:
+        """SHA-256 of the reference values, so a report names exactly which reference set was used."""
+        import hashlib
+
+        payload = json.dumps(self.to_dict(), sort_keys=True, separators=(",", ":")).encode()
+        return hashlib.sha256(payload).hexdigest()
+
     def to_dict(self) -> dict:
         return {
             "name": self.name,

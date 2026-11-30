@@ -4,6 +4,9 @@
 
 Calibrated calls for qualitative chemiluminescent plate immunoassays.
 
+**Online version: <https://maciejkochanowski.github.io/lumicall/>** runs the same code in the browser (via Pyodide);
+plate data are not uploaded anywhere.
+
 `lumicall` reads a 96-well plate of relative light units (RLU), checks run acceptance,
 and gives every sample a p-value and a call (detected, not detected, retest) whose
 per-sample false-positive rate is set by the user. It reports the run's own limit
@@ -50,6 +53,14 @@ lumicall run demo/example_plate.tsv --reference demo/reference.json --out demo/r
 The example data are synthetic (the same as in the protocol's online calculator).
 `run` writes `samples.csv`, `controls.csv`, `summary.json` and a self-contained
 `report.html`. The exit code is 0 for an accepted run, 2 for a rejected run and 1 for an error.
+
+The report prints on A4 (or saves as PDF from the browser). Its first page identifies the run
+(plate file with its SHA-256, reference set with its SHA-256 fingerprint, software version and
+settings), gives the run verdict with any failed checks, and lists every sample in plate order
+with its p-values, call and the result of the mean + 3 SD rule, followed by signature fields.
+Figure 1 places each sample and control against the reference negatives, the decision cut-off,
+the retest zone and the mean + 3 SD rule. An appendix shows the decision rule, a normal
+quantile plot of the reference negatives and the calculation of the run limit of detection.
 
 From Python:
 
@@ -113,7 +124,7 @@ validated LOD is flagged.
 
 ## Validation
 
-- `tests/` (26 tests): the Frey multiplier for n = 3 (3.372); the model p-value equals
+- `tests/` (31 tests): the Frey multiplier for n = 3 (3.372); the model p-value equals
   alpha at the cut-off; simulated calibration of the model p-value for n = 3, 5, 10, 30 and
   validity of the conformal p-value under heavy-tailed data; Benjamini-Hochberg against
   `scipy.stats.false_discovery_control`; recovery of the run LOD on noise-free plates with

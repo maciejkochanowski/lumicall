@@ -47,7 +47,7 @@ def cmd_run(a: argparse.Namespace) -> int:
     res = analyse_run(grid, layout, m, s)
     from .report import write_outputs
 
-    paths = write_outputs(res, layout, grid, a.out, source=Path(a.plate).name)
+    paths = write_outputs(res, layout, grid, a.out, source=Path(a.plate).name, source_path=a.plate)
     c = res.samples["call"].value_counts()
     print(
         f"run {'accepted' if res.run_ok else 'REJECTED'}; cut-off {res.cutoff:.4g} RLU (protocol {res.protocol_cutoff:.4g}); "

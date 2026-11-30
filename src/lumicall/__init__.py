@@ -1,6 +1,6 @@
 """lumicall: calibrated calls for qualitative chemiluminescent plate immunoassays."""
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 from .calls import RunResult, Settings, analyse_run  # noqa: E402
 from .layout import Layout, anisakis_cl_elisa, read_layout  # noqa: E402

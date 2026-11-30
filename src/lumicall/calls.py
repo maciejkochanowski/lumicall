@@ -41,6 +41,7 @@ class RunResult:
     controls: pd.DataFrame
     samples: pd.DataFrame
     info: dict = field(default_factory=dict)
+    reference: MatrixReference | None = None
 
 
 def cv_percent(values) -> float:
@@ -119,6 +120,7 @@ def run_lod(controls: pd.DataFrame, cutoff: float, lod: float) -> dict:
         out["note"] = "cut-off not above the negative control; run LOD not estimable"
         return out
     b = math.log(n10 / n1) / math.log(10.0)
+    out.update({"p1": y1, "p10": y10, "net_p1": n1, "net_p10": n10, "net_cutoff": nc})
     out["slope"] = b
     out["run_lod"] = lod * (nc / n1) ** (1.0 / b)
     if not 0.5 <= b <= 1.5:
@@ -261,7 +263,7 @@ def analyse_run(grid: np.ndarray, layout: Layout, ref: MatrixReference, settings
         "lod": run_lod(ctl, cut, s.lod),
         "reference": ref.diagnostics(),
     }
-    return RunResult(s, ref.name, cut, pcut, checks, run_ok, p1_above, ctl, df, info)
+    return RunResult(s, ref.name, cut, pcut, checks, run_ok, p1_above, ctl, df, info, ref)
 
 
 def _protocol_call(v: np.ndarray, c: float, cv_max: float, run_ok: bool) -> str:

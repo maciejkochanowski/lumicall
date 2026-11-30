@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>lumicall online: calibrated calls for qualitative chemiluminescent plate immunoassays</title>
+<meta name="description" content="Run lumicall in the browser: run acceptance, per-sample p-values and calls, run limit of detection and a printable report. Data stay on your computer.">
+<style>
+:root{--ink:#1d1d1f;--mute:#6b6b70;--rule:#d9d9dd;--soft:#f3f3f5;--acc:#2a5bd7;--accs:#e6edfb;--bad:#b3261e;--bads:#fbebeb}
+*{box-sizing:border-box}body{margin:0;font:14.5px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--ink);background:#fff}
+header{border-bottom:1px solid var(--rule)}header .in,main{max-width:1080px;margin:0 auto;padding:0 24px}
+header .in{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;padding-top:18px;padding-bottom:14px}
+h1{font-size:22px;margin:0}h1 span{color:var(--mute);font-weight:400}header nav{margin-left:auto;display:flex;gap:16px;font-size:13.5px}
+a{color:var(--acc)}main{padding-top:18px;padding-bottom:48px}
+.lead{max-width:780px;margin:0 0 18px}.lead b{font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{border:1px solid var(--rule);border-radius:10px;padding:14px 16px}.card h2{font-size:15px;margin:0 0 4px}.card p.hint{color:var(--mute);font-size:13px;margin:0 0 10px}
+.num{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;font-size:12.5px;align-items:center;justify-content:center;margin-right:6px}
+.drop{border:1.5px dashed var(--rule);border-radius:8px;padding:14px;text-align:center;color:var(--mute);cursor:pointer;background:#fafafb}
+.drop.has{border-style:solid;border-color:var(--acc);color:var(--ink);background:var(--accs)}.drop.over{border-color:var(--acc)}
+textarea{width:100%;min-height:96px;font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;border:1px solid var(--rule);border-radius:8px;padding:8px;resize:vertical}
+.or{color:var(--mute);font-size:12.5px;margin:8px 0}
+details{margin-top:10px}summary{cursor:pointer;color:var(--mute);font-size:13.5px}
+.settings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+label.f{display:flex;flex-direction:column;font-size:12.5px;color:var(--mute);gap:3px}
+input[type=number],input[type=text]{font:inherit;color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:5px 7px;width:100%}
+.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 6px}
+button{font:inherit;border-radius:8px;padding:8px 16px;border:1px solid var(--rule);background:#fff;color:var(--ink);cursor:pointer}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}button:disabled{opacity:.5;cursor:default}
+#status{color:var(--mute);font-size:13.5px}#status.err{color:var(--bad)}
+#err{display:none;border:1px solid var(--bad);background:var(--bads);border-radius:8px;padding:10px 14px;margin:10px 0;white-space:pre-wrap;font-size:13px}
+#out{display:none;margin-top:14px}.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.bar .msg{margin-right:auto;font-weight:600}
+iframe{width:100%;height:1200px;border:1px solid var(--rule);border-radius:10px;background:#fff}
+.small{color:var(--mute);font-size:12.5px}
+footer{border-top:1px solid var(--rule);color:var(--mute);font-size:12.5px}footer .in{max-width:1080px;margin:0 auto;padding:14px 24px 28px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}.settings{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1>lumicall <span>online</span></h1>
+  <span class="small" id="ver"></span>
+  <nav><a href="https://github.com/maciejkochanowski/lumicall">Source code</a><a href="https://doi.org/10.5281/zenodo.24666552">DOI</a><a href="https://pypi.org/project/lumicall/">PyPI</a></nav>
+</div></header>
+<main>
+<p class="lead">Evaluates one plate of a qualitative chemiluminescent immunoassay: run acceptance, a p-value and a call for every sample
+with a false-positive rate you set, the run's own limit of detection, and a printable report. It runs the same code as the
+<code>lumicall</code> command line program, <b>inside your browser: plate data are not uploaded anywhere</b>. The first run downloads
+Python and the statistics libraries once, which takes a little while.</p>
+
+<div class="grid">
+  <section class="card">
+    <h2><span class="num">1</span>Plate</h2>
+    <p class="hint">Reader export with rows A to H and twelve values each (CSV, TSV, TXT or XLSX from SkanIt, Gen5 or a spreadsheet),
+    or a table with columns <code>well</code> and <code>rlu</code>.</p>
+    <div class="drop" id="dropPlate" tabindex="0" role="button" aria-label="Choose plate file">Drop the plate file here or click to choose</div>
+    <input type="file" id="filePlate" accept=".csv,.tsv,.txt,.xlsx,.xlsm" hidden>
+  </section>
+  <section class="card">
+    <h2><span class="num">2</span>Reference negatives</h2>
+    <p class="hint">Analyte-free samples of the same matrix, read as routine samples. A file (columns starting with <code>rlu</code>,
+    optional <code>sample_id</code> and <code>matrix</code>) or one value per line below.</p>
+    <div class="drop" id="dropRef" tabindex="0" role="button" aria-label="Choose reference file">Drop the negatives file here or click to choose</div>
+    <input type="file" id="fileRef" accept=".csv,.tsv,.txt,.xlsx" hidden>
+    <div class="or">or paste one value per line:</div>
+    <textarea id="refText" placeholder="22&#10;25&#10;27&#10;..."></textarea>
+  </section>
+</div>
+
+<details>
+  <summary>Settings, sample names and layout</summary>
+  <div class="settings">
+    <label class="f">False-positive rate per sample (alpha)<input type="number" id="alpha" value="0.01" step="0.001" min="0.0001" max="0.2"></label>
+    <label class="f">Validated LOD (P1 = LOD, P10 = 10 x LOD)<input type="number" id="lod" value="0.5" step="any" min="0"></label>
+    <label class="f">LOD unit<input type="text" id="lodUnit" value="ng/mL"></label>
+    <label class="f">Maximum duplicate CV (%)<input type="number" id="cvMax" value="15" step="any" min="0"></label>
+    <label class="f">Retest zone (standard errors, 0 = off)<input type="number" id="retestZ" value="1.96" step="any" min="0"></label>
+    <label class="f">Matrix in the reference file (if several)<input type="text" id="matrix" placeholder="optional"></label>
+    <label class="f">Which grid in the plate file (0 = first)<input type="number" id="block" value="0" step="1" min="0"></label>
+  </div>
+  <div class="grid" style="margin-top:12px">
+    <div><div class="small">Sample names in layout order (one per line, optional)</div><textarea id="ids" placeholder="S1 name&#10;S2 name&#10;..."></textarea></div>
+    <div><div class="small">Layout: the Anisakis CL-S-ELISA protocol layout is used unless you choose a layout table
+    (columns <code>well</code>, <code>role</code>, <code>sample_id</code>).</div>
+    <div class="drop" id="dropLay" tabindex="0" role="button" aria-label="Choose layout file" style="margin-top:8px">Default layout (click to choose a layout table)</div>
+    <input type="file" id="fileLay" accept=".csv,.tsv,.txt" hidden></div>
+  </div>
+</details>
+
+<div class="actions">
+  <button class="primary" id="run">Evaluate plate</button>
+  <button id="example">Load example data</button>
+  <span id="status">Ready.</span>
+</div>
+<div id="err"></div>
+
+<section id="out">
+  <div class="bar"><span class="msg" id="outMsg"></span>
+    <button id="print">Print or save as PDF</button>
+    <button data-f="report.html">report.html</button><button data-f="samples.csv">samples.csv</button>
+    <button data-f="controls.csv">controls.csv</button><button data-f="summary.json">summary.json</button>
+  </div>
+  <iframe id="frame" title="Run report"></iframe>
+</section>
+</main>
+<footer><div class="in">
+lumicall is open source (MIT). Cite: Kochanowski M. lumicall, doi:10.5281/zenodo.24666552. Results are a decision aid; run acceptance rules
+and the cut-off follow the laboratory's validated protocol. Example data are synthetic.
+</div></footer>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+<script>
+const LUMICALL_VERSION = "0.1.1";
+const $ = s => document.querySelector(s);
+const state = {plate: null, ref: null, layout: null, outputs: {}};
+let py = null;
+$('#ver').textContent = 'version ' + LUMICALL_VERSION;
+
+function status(msg, err) { const s = $('#status'); s.textContent = msg; s.className = err ? 'err' : ''; }
+function showErr(msg) { const e = $('#err'); e.textContent = msg; e.style.display = msg ? 'block' : 'none'; }
+function safeName(n) { return (n || 'file').replace(/[^A-Za-z0-9._-]+/g, '_').slice(-120); }
+
+function wireDrop(dropSel, inputSel, key, emptyText) {
+  const d = $(dropSel), inp = $(inputSel);
+  const take = async f => {
+    if (!f) return;
+    state[key] = {name: f.name, bytes: new Uint8Array(await f.arrayBuffer())};
+    d.textContent = f.name + ' (' + Math.max(1, Math.round(f.size / 1024)) + ' kB)'; d.classList.add('has');
+    if (key === 'ref') $('#refText').value = '';
+  };
+  d.addEventListener('click', () => inp.click());
+  d.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } });
+  inp.addEventListener('change', () => take(inp.files[0]));
+  d.addEventListener('dragover', e => { e.preventDefault(); d.classList.add('over'); });
+  d.addEventListener('dragleave', () => d.classList.remove('over'));
+  d.addEventListener('drop', e => { e.preventDefault(); d.classList.remove('over'); take(e.dataTransfer.files[0]); });
+}
+wireDrop('#dropPlate', '#filePlate', 'plate');
+wireDrop('#dropRef', '#fileRef', 'ref');
+wireDrop('#dropLay', '#fileLay', 'layout');
+$('#refText').addEventListener('input', () => {
+  if ($('#refText').value.trim() && state.ref) {
+    state.ref = null; const d = $('#dropRef'); d.textContent = 'Drop the negatives file here or click to choose'; d.classList.remove('has');
+  }
+});
+
+async function ensurePython() {
+  if (py) return py;
+  status('Loading Python in the browser (first time only)...');
+  const t0 = performance.now();
+  py = await loadPyodide();
+  await py.loadPackage(['micropip', 'numpy', 'scipy', 'pandas']);
+  const wheel = new URLSearchParams(location.search).get('wheel');
+  const spec = wheel ? new URL(wheel, location.href).href : 'lumicall==' + LUMICALL_VERSION;
+  status('Installing lumicall ' + (wheel ? '(test build)' : LUMICALL_VERSION) + '...');
+  const micropip = py.pyimport('micropip');
+  await micropip.install(spec);
+  py.runPython(`
+import io, sys
+from lumicall.cli import main as _lumicall_main
+def run_cli(args):
+    out, err = io.StringIO(), io.StringIO()
+    so, se = sys.stdout, sys.stderr
+    sys.stdout, sys.stderr = out, err
+    try:
+        code = _lumicall_main(list(args))
+    except SystemExit as exc:  # argparse errors
+        code = exc.code if isinstance(exc.code, int) else 1
+    finally:
+        sys.stdout, sys.stderr = so, se
+    return [code, out.getvalue(), err.getvalue()]
+import lumicall
+`);
+  const v = py.runPython('lumicall.__version__');
+  $('#ver').textContent = 'lumicall ' + v + ' running in your browser';
+  status('Python ready (' + ((performance.now() - t0) / 1000).toFixed(0) + ' s).');
+  return py;
+}
+
+async function needXlsx(names) {
+  if (names.some(n => /\.xls[xm]$/i.test(n || ''))) {
+    status('Installing the Excel reader...');
+    await py.pyimport('micropip').install('openpyxl');
+  }
+}
+
+function cleanDir(dir) {
+  const FS = py.FS;
+  if (!FS.analyzePath(dir).exists) { FS.mkdirTree(dir); return; }
+  for (const f of FS.readdir(dir)) if (f !== '.' && f !== '..') {
+    const p = dir + '/' + f;
+    if (FS.isDir(FS.stat(p).mode)) { cleanDir(p); FS.rmdir(p); } else FS.unlink(p);
+  }
+}
+
+async function evaluate() {
+  showErr('');
+  const refText = $('#refText').value.trim();
+  if (!state.plate) { status('Choose a plate file first.', true); return; }
+  if (!state.ref && !refText) { status('Add the reference negatives (file or pasted values).', true); return; }
+  $('#run').disabled = $('#example').disabled = true;
+  try {
+    await ensurePython();
+    await needXlsx([state.plate.name, state.ref && state.ref.name]);
+    const FS = py.FS;
+    cleanDir('/work');
+    const platePath = '/work/' + safeName(state.plate.name);
+    FS.writeFile(platePath, state.plate.bytes);
+    let refPath;
+    if (state.ref) { refPath = '/work/ref_' + safeName(state.ref.name); FS.writeFile(refPath, state.ref.bytes); }
+    else { refPath = '/work/negatives.txt'; FS.writeFile(refPath, refText + '\n'); }
+    const args = ['run', platePath, '--reference', refPath, '--out', '/work/out',
+      '--alpha', $('#alpha').value, '--lod', $('#lod').value, '--lod-unit', $('#lodUnit').value || 'ng/mL',
+      '--cv-max', $('#cvMax').value, '--retest-z', $('#retestZ').value, '--block', $('#block').value || '0'];
+    if ($('#matrix').value.trim()) args.push('--matrix', $('#matrix').value.trim());
+    if (state.layout) { const lp = '/work/layout_' + safeName(state.layout.name); FS.writeFile(lp, state.layout.bytes); args.push('--layout', lp); }
+    const ids = $('#ids').value;
+    if (ids.trim()) { FS.writeFile('/work/ids.txt', ids); args.push('--ids', '/work/ids.txt'); }
+    status('Evaluating...');
+    const res = py.globals.get('run_cli')(py.toPy(args)).toJs();
+    const [code, out, err] = res;
+    if (code === 1 || !FS.analyzePath('/work/out/report.html').exists) {
+      showErr((err || out || 'Unknown error').replace(/^lumicall: error: /, ''));
+      status('Could not evaluate the plate.', true);
+      return;
+    }
+    state.outputs = {};
+    for (const f of ['report.html', 'samples.csv', 'controls.csv', 'summary.json'])
+      state.outputs[f] = FS.readFile('/work/out/' + f, {encoding: 'utf8'});
+    $('#frame').srcdoc = state.outputs['report.html'];
+    $('#outMsg').textContent = out.split('\n')[0];
+    $('#out').style.display = 'block';
+    status(code === 2 ? 'Done: run rejected (see report).' : 'Done.');
+    $('#out').scrollIntoView({behavior: 'smooth', block: 'start'});
+  } catch (e) {
+    console.error(e);
+    showErr(String(e && e.message || e));
+    status('Something went wrong; see the message above.', true);
+  } finally {
+    $('#run').disabled = $('#example').disabled = false;
+  }
+}
+
+async function loadExample() {
+  $('#run').disabled = $('#example').disabled = true;
+  try {
+    await ensurePython();
+    py.globals.get('run_cli')(py.toPy(['example', '--out', '/example']));
+    const FS = py.FS;
+    state.plate = {name: 'example_plate.tsv', bytes: FS.readFile('/example/example_plate.tsv')};
+    state.ref = null;
+    $('#refText').value = FS.readFile('/example/example_negatives.txt', {encoding: 'utf8'}).trim();
+    const d = $('#dropPlate'); d.textContent = 'example_plate.tsv (synthetic example)'; d.classList.add('has');
+    status('Example loaded. Press "Evaluate plate".');
+  } catch (e) { showErr(String(e && e.message || e)); status('Could not load the example.', true); }
+  finally { $('#run').disabled = $('#example').disabled = false; }
+}
+
+function download(name) {
+  const type = name.endsWith('.html') ? 'text/html' : name.endsWith('.json') ? 'application/json' : 'text/csv';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([state.outputs[name]], {type}));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+$('#run').addEventListener('click', evaluate);
+$('#example').addEventListener('click', loadExample);
+$('#print').addEventListener('click', () => $('#frame').contentWindow.print());
+document.querySelectorAll('button[data-f]').forEach(b => b.addEventListener('click', () => download(b.dataset.f)));
+</script>
+</body>
+</html>
