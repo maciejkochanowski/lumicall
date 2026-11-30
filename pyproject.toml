@@ -4,14 +4,14 @@ build-backend = "hatchling.build"
 
 [project]
 name = "lumicall"
-version = "0.2.0"
-description = "Calibrated calls for qualitative chemiluminescent plate immunoassays"
+version = "0.3.0"
+description = "Calibrated calls for qualitative plate immunoassays (chemiluminescent or colorimetric, direct, sandwich or competitive)"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Maciej Kochanowski", email = "maciej.kochanowski@piwet.pulawy.pl" }]
-keywords = ["ELISA", "chemiluminescence", "immunoassay", "cut-off", "prediction limit", "conformal p-value", "food safety"]
+keywords = ["ELISA", "chemiluminescence", "absorbance", "competitive ELISA", "immunoassay", "cut-off", "prediction limit", "conformal p-value", "food safety"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Intended Audience :: Science/Research",

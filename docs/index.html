@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>lumicall online: calibrated calls for qualitative chemiluminescent plate immunoassays</title>
+<title>lumicall online: calibrated calls for qualitative plate immunoassays</title>
 <meta name="description" content="Run lumicall in the browser: run acceptance, per-sample p-values and calls, run limit of detection and a printable report. Data stay on your computer.">
 <style>
 :root{--ink:#1d1d1f;--mute:#6b6b70;--rule:#d9d9dd;--soft:#f3f3f5;--acc:#2a5bd7;--accs:#e6edfb;--bad:#b3261e;--bads:#fbebeb}
@@ -22,6 +22,7 @@ textarea{width:100%;min-height:96px;font:12.5px/1.4 ui-monospace,SFMono-Regular,
 .or{color:var(--mute);font-size:12.5px;margin:8px 0}
 details{margin-top:10px}summary{cursor:pointer;color:var(--mute);font-size:13.5px}
 .settings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+label.f select{font:inherit;padding:5px 7px;border:1px solid var(--rule);border-radius:6px;background:#fff;color:var(--ink);width:100%}
 label.f{display:flex;flex-direction:column;font-size:12.5px;color:var(--mute);gap:3px}
 input[type=number],input[type=text]{font:inherit;color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:5px 7px;width:100%}
 .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 6px}
@@ -43,7 +44,8 @@ footer{border-top:1px solid var(--rule);color:var(--mute);font-size:12.5px}foote
   <nav><a href="https://github.com/maciejkochanowski/lumicall">Source code</a><a href="https://doi.org/10.5281/zenodo.24666552">DOI</a><a href="https://pypi.org/project/lumicall/">PyPI</a></nav>
 </div></header>
 <main>
-<p class="lead">Evaluates one plate of a qualitative chemiluminescent immunoassay: run acceptance, a p-value and a call for every sample
+<p class="lead">Evaluates one plate of a qualitative plate immunoassay (chemiluminescent or colorimetric; direct, sandwich or competitive):
+run acceptance, a p-value and a call for every sample
 with a false-positive rate you set, the run's own limit of detection, and a printable report. It runs the same code as the
 <code>lumicall</code> command line program, <b>inside your browser: plate data are not uploaded anywhere</b>. The first run downloads
 Python and the statistics libraries once, which takes a little while.</p>
@@ -52,14 +54,14 @@ Python and the statistics libraries once, which takes a little while.</p>
   <section class="card">
     <h2><span class="num">1</span>Plate</h2>
     <p class="hint">Reader export with rows A to H and twelve values each (CSV, TSV, TXT or XLSX from SkanIt, Gen5 or a spreadsheet),
-    or a table with columns <code>well</code> and <code>rlu</code>.</p>
+    or a table with columns <code>well</code> and <code>rlu</code> (or <code>od</code>).</p>
     <div class="drop" id="dropPlate" tabindex="0" role="button" aria-label="Choose plate file">Drop the plate file here or click to choose</div>
     <input type="file" id="filePlate" accept=".csv,.tsv,.txt,.xlsx,.xlsm" hidden>
   </section>
   <section class="card">
     <h2><span class="num">2</span>Reference negatives</h2>
-    <p class="hint">Analyte-free samples of the same matrix, read as routine samples. A file (columns starting with <code>rlu</code>,
-    optional <code>sample_id</code> and <code>matrix</code>) or one value per line below.</p>
+    <p class="hint">Analyte-free samples of the same matrix, read as routine samples. A file (columns starting with <code>rlu</code>
+    or <code>od</code>, optional <code>sample_id</code> and <code>matrix</code>) or one value per line below.</p>
     <div class="drop" id="dropRef" tabindex="0" role="button" aria-label="Choose reference file">Drop the negatives file here or click to choose</div>
     <input type="file" id="fileRef" accept=".csv,.tsv,.txt,.xlsx" hidden>
     <div class="or">or paste one value per line:</div>
@@ -67,11 +69,40 @@ Python and the statistics libraries once, which takes a little while.</p>
   </section>
 </div>
 
+<section class="card" style="margin-top:14px">
+  <h2><span class="num">3</span>Assay</h2>
+  <p class="hint">Plate layout and signal type; the defaults are the <i>Anisakis simplex</i> CL-S-ELISA protocol.
+  Anisakis: Blank, Neg, P10 and P1 in A1 to D2, 44 samples in horizontal pairs from E1. Duplicates: blank, negative and positive
+  control in A1 to C2, 45 samples in pairs from D1. Single wells: the same controls in A1 to C1, 93 samples from D1. Samples run
+  down each column (or column pair).</p>
+  <div class="settings">
+    <label class="f">Plate layout<select id="layoutSel">
+      <option value="anisakis">Anisakis CL-S-ELISA</option>
+      <option value="duplicates">Duplicates, 45 samples</option>
+      <option value="singles">Single wells, 93 samples</option>
+      <option value="table">Layout table (file)</option>
+    </select></label>
+    <label class="f">Signal<select id="scale">
+      <option value="log">Above 0, such as RLU (log scale)</option>
+      <option value="linear">Can be 0 or negative, such as blank-corrected OD (linear scale)</option>
+    </select></label>
+    <label class="f">Detected when the signal is<select id="direction">
+      <option value="higher">higher (direct or sandwich assay)</option>
+      <option value="lower">lower (competitive or inhibition assay)</option>
+    </select></label>
+    <label class="f">Signal unit in the report<input type="text" id="unit" value="RLU"></label>
+  </div>
+  <div id="layWrap" style="display:none;margin-top:10px"><div class="small">Layout table with columns <code>well</code>, <code>role</code>
+    (blank, neg, pos, p10, p1 or sample) and <code>sample_id</code>; every control is optional.</div>
+    <div class="drop" id="dropLay" tabindex="0" role="button" aria-label="Choose layout file" style="margin-top:8px">Click to choose a layout table</div>
+    <input type="file" id="fileLay" accept=".csv,.tsv,.txt" hidden></div>
+</section>
+
 <details>
-  <summary>Settings, sample names and layout</summary>
+  <summary>Settings and sample names</summary>
   <div class="settings">
     <label class="f">False-positive rate per sample (alpha)<input type="number" id="alpha" value="0.01" step="0.001" min="0.0001" max="0.2"></label>
-    <label class="f">Validated LOD (P1 = LOD, P10 = 10 x LOD)<input type="number" id="lod" value="0.5" step="any" min="0"></label>
+    <label class="f">Validated LOD (used with P1 = LOD and P10 = 10 x LOD controls)<input type="number" id="lod" value="0.5" step="any" min="0"></label>
     <label class="f">LOD unit<input type="text" id="lodUnit" value="ng/mL"></label>
     <label class="f">Maximum duplicate CV (%)<input type="number" id="cvMax" value="15" step="any" min="0"></label>
     <label class="f">Retest zone (standard errors, 0 = off)<input type="number" id="retestZ" value="1.96" step="any" min="0"></label>
@@ -80,10 +111,6 @@ Python and the statistics libraries once, which takes a little while.</p>
   </div>
   <div class="grid" style="margin-top:12px">
     <div><div class="small">Sample names in layout order (one per line, optional)</div><textarea id="ids" placeholder="S1 name&#10;S2 name&#10;..."></textarea></div>
-    <div><div class="small">Layout: the Anisakis CL-S-ELISA protocol layout is used unless you choose a layout table
-    (columns <code>well</code>, <code>role</code>, <code>sample_id</code>).</div>
-    <div class="drop" id="dropLay" tabindex="0" role="button" aria-label="Choose layout file" style="margin-top:8px">Default layout (click to choose a layout table)</div>
-    <input type="file" id="fileLay" accept=".csv,.tsv,.txt" hidden></div>
   </div>
 </details>
 
@@ -110,7 +137,7 @@ and the cut-off follow the laboratory's validated protocol. Example data are syn
 
 <script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
 <script>
-const LUMICALL_VERSION = "0.2.0";
+const LUMICALL_VERSION = "0.3.0";
 const $ = s => document.querySelector(s);
 const state = {plate: null, ref: null, layout: null, outputs: {}};
 let py = null;
@@ -138,6 +165,10 @@ function wireDrop(dropSel, inputSel, key, emptyText) {
 wireDrop('#dropPlate', '#filePlate', 'plate');
 wireDrop('#dropRef', '#fileRef', 'ref');
 wireDrop('#dropLay', '#fileLay', 'layout');
+$('#layoutSel').addEventListener('change', () => { $('#layWrap').style.display = $('#layoutSel').value === 'table' ? 'block' : 'none'; });
+$('#scale').addEventListener('change', () => {
+  const u = $('#unit'); if ($('#scale').value === 'linear' && u.value === 'RLU') u.value = 'OD'; else if ($('#scale').value === 'log' && u.value === 'OD') u.value = 'RLU';
+});
 $('#refText').addEventListener('input', () => {
   if ($('#refText').value.trim() && state.ref) {
     state.ref = null; const d = $('#dropRef'); d.textContent = 'Drop the negatives file here or click to choose'; d.classList.remove('has');
@@ -211,9 +242,13 @@ async function evaluate() {
     else { refPath = '/work/negatives.txt'; FS.writeFile(refPath, refText + '\n'); }
     const args = ['run', platePath, '--reference', refPath, '--out', '/work/out',
       '--alpha', $('#alpha').value, '--lod', $('#lod').value, '--lod-unit', $('#lodUnit').value || 'ng/mL',
-      '--cv-max', $('#cvMax').value, '--retest-z', $('#retestZ').value, '--block', $('#block').value || '0'];
+      '--cv-max', $('#cvMax').value, '--retest-z', $('#retestZ').value, '--block', $('#block').value || '0',
+      '--scale', $('#scale').value, '--direction', $('#direction').value, '--unit', $('#unit').value.trim() || 'RLU'];
     if ($('#matrix').value.trim()) args.push('--matrix', $('#matrix').value.trim());
-    if (state.layout) { const lp = '/work/layout_' + safeName(state.layout.name); FS.writeFile(lp, state.layout.bytes); args.push('--layout', lp); }
+    if ($('#layoutSel').value === 'table') {
+      if (!state.layout) { status('Choose the layout table, or pick a template.', true); return; }
+      const lp = '/work/layout_' + safeName(state.layout.name); FS.writeFile(lp, state.layout.bytes); args.push('--layout', lp);
+    } else args.push('--layout', $('#layoutSel').value);
     const ids = $('#ids').value;
     if (ids.trim()) { FS.writeFile('/work/ids.txt', ids); args.push('--ids', '/work/ids.txt'); }
     status('Evaluating...');
@@ -249,6 +284,8 @@ async function loadExample() {
     const FS = py.FS;
     state.plate = {name: 'example_plate.tsv', bytes: FS.readFile('/example/example_plate.tsv')};
     state.ref = null;
+    $('#layoutSel').value = 'anisakis'; $('#layWrap').style.display = 'none';
+    $('#scale').value = 'log'; $('#direction').value = 'higher'; $('#unit').value = 'RLU';
     $('#refText').value = FS.readFile('/example/example_negatives.txt', {encoding: 'utf8'}).trim();
     const d = $('#dropPlate'); d.textContent = 'example_plate.tsv (synthetic example)'; d.classList.add('has');
     status('Example loaded. Press "Evaluate plate".');

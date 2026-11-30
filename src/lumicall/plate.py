@@ -2,7 +2,7 @@
 
 Two inputs are accepted: a plate-shaped grid (rows A to H, twelve values each,
 as exported by SkanIt, Gen5 or pasted from a spreadsheet) and a long table with
-one row per well (columns ``well`` and ``rlu``).
+one row per well (columns ``well`` and ``rlu``, ``od``, ``signal`` or ``value``).
 """
 
 from __future__ import annotations
@@ -124,12 +124,13 @@ def _long_to_grid(rows: list[list[str]], name: str) -> np.ndarray:
     if not rows:
         raise ValueError(f"{name}: empty file")
     head = [h.strip().lower() for h in rows[0]]
-    if "well" not in head or "rlu" not in head:
+    value_col = next((c for c in ("rlu", "od", "signal", "value") if c in head), None)
+    if "well" not in head or value_col is None:
         raise ValueError(
             f"{name}: no plate grid (rows A to H with 12 values) and no long table "
-            "with columns 'well' and 'rlu' was found"
+            "with columns 'well' and 'rlu' (or 'od', 'signal', 'value') was found"
         )
-    iw, iv = head.index("well"), head.index("rlu")
+    iw, iv = head.index("well"), head.index(value_col)
     grid = np.full((N_ROWS, N_COLS), np.nan)
     seen = set()
     for r in rows[1:]:

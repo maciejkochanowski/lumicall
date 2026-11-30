@@ -5,3 +5,4 @@ dist/
 .pytest_cache/
 lumicall-report/
 lumicall-example/
+site/

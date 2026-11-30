@@ -125,11 +125,14 @@ def test_protocol_cutoff_matches_calculator(example_paths):
     assert ref.get(None).protocol_cutoff == pytest.approx(39.6, abs=0.05)
 
 
-def test_nonpositive_reference_is_refused(tmp_path):
+def test_nonpositive_reference_needs_linear_scale(tmp_path):
     p = tmp_path / "neg.txt"
     p.write_text("10\n0\n12\n")
-    with pytest.raises(ValueError, match="censored"):
-        read_negatives(p)
+    m = read_negatives(p).get(None)
+    assert m.scale == "linear"
+    assert m.protocol_cutoff == pytest.approx(np.mean([10, 0, 12]) + 3 * np.std([10, 0, 12], ddof=1))
+    with pytest.raises(ValueError, match="log scale cannot be used"):
+        m.with_settings("log")
 
 
 def test_one_value_per_line_with_decimal_commas(tmp_path):

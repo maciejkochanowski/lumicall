@@ -14,7 +14,7 @@ import numpy as np
 from . import __version__
 from .calls import DETECTED, NO_DATA, NOT_DETECTED, REJECTED, RETEST, RunResult
 from .figures import qq_plot, strip_plot
-from .layout import Layout
+from .layout import CONTROL_SHORT, Layout
 from .plate import ROWS
 
 
@@ -75,6 +75,9 @@ def summary(res: RunResult, ident: dict | None = None) -> dict:
         "reference_fingerprint": ident.get("reference_fingerprint", ""),
         "matrix": res.matrix,
         "alpha": res.settings.alpha,
+        "scale": res.settings.scale,
+        "direction": res.settings.direction,
+        "unit": res.settings.unit,
         "decision_rule": res.info["decision_rule"],
         "cutoff_rlu": res.cutoff,
         "protocol_cutoff_rlu": res.protocol_cutoff,
@@ -165,6 +168,15 @@ def render_html(res: RunResult, layout: Layout, grid: np.ndarray, ident: dict | 
     changed = int(df["changed_vs_protocol"].sum())
     free = info["decision_rule"] == "distribution-free"
     n_free = info["min_n_distribution_free"]
+    u = e(s.unit)
+    log_scale = s.scale == "log"
+    higher = s.direction == "higher"
+    pm = "+" if higher else "&minus;"
+    beyond_word = "above" if higher else "below"
+    has_lod = {"neg", "p1", "p10"} <= set(res.controls["role"])
+    has_p1 = "p1" in set(res.controls["role"])
+    model_name = res.reference.model_name
+    scale_name = "ln" if log_scale else "linear"
 
     # identification block
     ident_html = (
@@ -176,7 +188,8 @@ def render_html(res: RunResult, layout: Layout, grid: np.ndarray, ident: dict | 
         f'<dt>Reference</dt><dd>matrix {e(str(ident["matrix"]))}, {ident["reference_n"]} negatives</dd>'
         f'<dt>Layout</dt><dd>{e(ident["layout"])}</dd>'
         f'<dt>Reference SHA-256</dt><dd class="mono">{e(ident["reference_fingerprint"])}</dd>'
-        f'<dt>Settings</dt><dd>alpha {s.alpha:g}, {e(info["decision_rule"])} rule; LOD {s.lod:g} {e(s.lod_unit)}; CV max {s.cv_max:g}%; retest zone {s.retest_z:g} SE</dd>'
+        f'<dt>Settings</dt><dd>alpha {s.alpha:g}, {e(info["decision_rule"])} rule; {s.scale} scale; detected when the signal is {"higher" if higher else "lower"}; '
+        f'{f"LOD {s.lod:g} {e(s.lod_unit)}; " if has_lod else ""}CV max {s.cv_max:g}%; retest zone {s.retest_z:g} SE</dd>'
         "</dl>"
     )
 
@@ -185,7 +198,7 @@ def render_html(res: RunResult, layout: Layout, grid: np.ndarray, ident: dict | 
     if res.run_ok:
         verdict = '<div class="verdict"><b>Run accepted.</b> All run acceptance checks passed.'
         if not res.p1_above:
-            verdict += ' <span class="fail">The positive control at LOD is below the cut-off: sensitivity of this run is reduced.</span>'
+            verdict += f' <span class="fail">The positive control at LOD is not {beyond_word} the cut-off: sensitivity of this run is reduced.</span>'
         verdict += "</div>"
     else:
         verdict = '<div class="verdict bad"><b>Run rejected. Repeat all samples of this plate.</b><ul>' + "".join(
@@ -199,9 +212,9 @@ def render_html(res: RunResult, layout: Layout, grid: np.ndarray, ident: dict | 
             f'<div><b>{cnt.get(NOT_DETECTED, 0)}</b><span>not detected</span></div>'
             f'<div><b>{cnt.get(RETEST, 0)}</b><span>to retest</span></div>'
             f'<div><b>&le; {_f(info["expected_false_positives_max"], 2)}</b><span>expected false positives on this plate'
-            f'{"" if free else " if negatives are log-normal"}</span></div>'
-            f'<div><b>{_f(lod["run_lod"], 3)}</b><span>run LOD, {e(s.lod_unit)}</span></div>'
-            "</div>"
+            f'{"" if free else (" if negatives are log-normal" if log_scale else " if negatives are normal")}</span></div>'
+            + (f'<div><b>{_f(lod["run_lod"], 3)}</b><span>run LOD, {e(s.lod_unit)}</span></div>' if has_lod else "")
+            + "</div>"
         )
 
     # results table, plate order
@@ -217,9 +230,9 @@ def render_html(res: RunResult, layout: Layout, grid: np.ndarray, ident: dict | 
         )
     used = '<br><span class="note">used for calls</span>'
     results = (
-        '<table><thead><tr><th>Sample</th><th>Wells</th><th class="n">RLU</th><th class="n">Signal / cut-off</th>'
+        f'<table><thead><tr><th>Sample</th><th>Wells</th><th class="n">{u}</th><th class="n">Signal / cut-off</th>'
         f'<th class="n">p (model){"" if free else used}</th><th class="n">p (conformal){used if free else ""}</th>'
-        '<th>Result</th><th>Mean + 3 SD rule</th></tr></thead>'
+        f'<th>Result</th><th>Mean {pm} 3 SD rule</th></tr></thead>'
         f"<tbody>{''.join(rows)}</tbody></table>"
     )
 
@@ -230,17 +243,16 @@ def render_html(res: RunResult, layout: Layout, grid: np.ndarray, ident: dict | 
         f'<span class="key"><span class="dot" style="border:1.8px solid #2a5bd7"></span>retest</span>'
         f'<span class="key"><span class="dot" style="border:1.3px solid #8a8a90"></span>not detected</span>'
         f'<span class="key"><span class="dot" style="background:#9a9aa0"></span>reference negative</span>'
-        "Solid line: decision cut-off. Dashed line: mean + 3 SD of the raw reference values. "
+        f"Solid line: decision cut-off. Dashed line: mean {pm} 3 SD of the raw reference values. "
         "Shaded band: retest zone. Samples between the two lines are the ones the two rules call differently. "
         "Hover a point to see the sample.</figcaption></figure>"
     )
 
     # plate map
     role_of: dict[tuple[int, int], tuple[str, str]] = {}
-    names = {"blank": "Blank", "neg": "Neg", "p10": "P10", "p1": "P1"}
     for role, wells in layout.controls.items():
         for w in wells:
-            role_of[w] = (names[role], "ctl")
+            role_of[w] = (CONTROL_SHORT[role], "ctl")
     call_of = dict(zip(df["sample_id"], df["call"]))
     for sid, wells in layout.samples:
         c = call_of.get(sid, NO_DATA)
@@ -253,82 +265,110 @@ def render_html(res: RunResult, layout: Layout, grid: np.ndarray, ident: dict | 
         for c in range(12):
             lab, cls = role_of.get((r, c), ("", ""))
             v = grid[r, c]
-            val = "" if not np.isfinite(v) else (f"{v:.0f}" if abs(v) >= 10 else f"{v:.2g}")
+            val = "" if not np.isfinite(v) else (f"{v:.0f}" if abs(v) >= 10 else f"{v:.2g}" if abs(v) >= 0.01 or v == 0 else f"{v:.1g}")
             cells.append(f'<div class="w {cls}"><b>{e(str(lab))}</b>{val}</div>')
     plate_map = '<div class="map">' + "".join(cells) + "</div>"
 
     # controls and acceptance
     ctl_rows = "".join(
         f"<tr><td>{e(r.control)}</td><td>{e(r.wells)}</td><td class='n'>{e(r.rlu)}</td>"
-        f"<td class='n'>{_f(r.mean, 1)}</td><td class='n'>{_f(r.cv_percent, 1)}</td><td class='n'>{_f(r.mean / res.cutoff, 2)}</td></tr>"
+        f"<td class='n'>{_f(r.mean, 1 if abs(r.mean) >= 10 else 3)}</td><td class='n'>{_f(r.cv_percent, 1)}</td>"
+        f"<td class='n'>{_f(r.mean / res.cutoff, 2) if res.cutoff > 0 and r.mean >= 0 else '&ndash;'}</td></tr>"
         for r in res.controls.itertuples()
     )
     checks = "".join(
         f'<tr><td>{e(t)}</td><td class="{"ok" if ok else "fail"}">{"Pass" if ok else "Fail"}</td></tr>' for t, ok in res.checks
     ) + (
-        f'<tr><td>Positive control at LOD above the cut-off (sensitivity check, not a rejection rule)</td>'
-        f'<td class="{"ok" if res.p1_above else "fail"}">{"Yes" if res.p1_above else "No"}</td></tr>'
+        (
+            f'<tr><td>Positive control at LOD {beyond_word} the cut-off (sensitivity check, not a rejection rule)</td>'
+            f'<td class="{"ok" if res.p1_above else "fail"}">{"Yes" if res.p1_above else "No"}</td></tr>'
+        )
+        if has_p1
+        else ""
     )
+    if not res.checks and not has_p1:
+        checks = '<tr><td>The layout has no run controls, so no run acceptance checks were made.</td><td>&ndash;</td></tr>'
 
     # appendix
+    shap = refd.get("shapiro_p_log" if log_scale else "shapiro_p_raw", 1)
     norm_warn = ""
-    if refd.get("shapiro_p_log", 1) < 0.05:
-        norm_warn = '<p class="fail">The ln reference values deviate from normality (Shapiro-Wilk p &lt; 0.05). ' + (
+    if shap == shap and shap < 0.05:
+        norm_warn = f'<p class="fail">The reference values on the {scale_name} scale deviate from normality (Shapiro-Wilk p &lt; 0.05). ' + (
             "The calls do not depend on this, because they use the distribution-free p-value.</p>"
             if free
             else f"The calls rest on normality; with at least {n_free} negatives they would not.</p>"
         )
+    summ_txt = f"the mean of ln({u}) over its wells" if log_scale else "the arithmetic mean of its wells"
+    m_b = refd["mean_log"] if log_scale else refd["mean_raw"]
+    s_b = refd["sd_log"] if log_scale else refd["sd_raw"]
+    cut_formula = (
+        f"exp(m {pm} {_f(info['multiplier_log_sd'], 3)} x s)" if log_scale else f"m {pm} {_f(info['multiplier_log_sd'], 3)} x s"
+    )
+    at_side = "at or above" if higher else "at or below"
     if free:
         rule_html = (
-            f"<p>Each sample is summarised by the mean of ln(RLU) over its wells. With {refd['n']} reference negatives the conformal "
-            f"p-value, (1 + number of reference negatives at or above the sample) / ({refd['n']} + 1), can reach alpha {s.alpha:g}, so calls use it: "
-            f"a sample is detected when it lies above <b>{_f(res.cutoff, 2)} RLU</b>, a value of the reference set. This holds the per-sample "
+            f"<p>Each sample is summarised by {summ_txt}. With {refd['n']} reference negatives the conformal "
+            f"p-value, (1 + number of reference negatives {at_side} the sample) / ({refd['n']} + 1), can reach alpha {s.alpha:g}, so calls use it: "
+            f"a sample is detected when it lies {beyond_word} <b>{_f(res.cutoff, 2 if abs(res.cutoff) >= 1 else 4)} {u}</b>, a value of the reference set. This holds the per-sample "
             f"false-positive rate at {s.alpha:g} or below for any distribution of the negatives, provided the reference negatives and the routine "
             "samples come from the same population (exchangeability). Benjamini-Hochberg q-values are in samples.csv.</p>"
-            f'<p class="note">For comparison, the t model on the ln scale (mean m = {_f(refd["mean_log"], 4)}, SD s = {_f(refd["sd_log"], 4)}) '
-            f"gives the cut-off exp(m + {_f(info['multiplier_log_sd'], 3)} x s) = {_f(info['model_cutoff'], 2)} RLU; samples on which it "
+            f'<p class="note">For comparison, the t model on the {scale_name} scale (mean m = {_f(m_b, 4)}, SD s = {_f(s_b, 4)}) '
+            f"gives the cut-off {cut_formula} = {_f(info['model_cutoff'], 2 if abs(info['model_cutoff']) >= 1 else 4)} {u}; samples on which it "
             "disagrees are noted in the result column."
         )
     else:
         rule_html = (
-            f"<p>Each sample is summarised by the mean of ln(RLU) over its wells. With {refd['n']} reference negatives (mean m = {_f(refd['mean_log'], 4)}, "
-            f"SD s = {_f(refd['sd_log'], 4)} on the ln scale), a new analyte-free sample follows a t distribution with {refd['n'] - 1} degrees of freedom "
-            f"after scaling by s x sqrt(1 + 1/n). The cut-off exp(m + {_f(info['multiplier_log_sd'], 3)} x s) = <b>{_f(res.cutoff, 2)} RLU</b> holds the "
-            f"per-sample false-positive rate at {s.alpha:g} only if the ln values of negatives are normal. Benjamini-Hochberg q-values are in samples.csv.</p>"
+            f"<p>Each sample is summarised by {summ_txt}. With {refd['n']} reference negatives (mean m = {_f(m_b, 4)}, "
+            f"SD s = {_f(s_b, 4)} on the {scale_name} scale), a new analyte-free sample follows a t distribution with {refd['n'] - 1} degrees of freedom "
+            f"after scaling by s x sqrt(1 + 1/n). The cut-off {cut_formula} = <b>{_f(res.cutoff, 2 if abs(res.cutoff) >= 1 else 4)} {u}</b> holds the "
+            f"per-sample false-positive rate at {s.alpha:g} only if the {scale_name} values of negatives are normal. Benjamini-Hochberg q-values are in samples.csv.</p>"
             f'<p class="note">The distribution-free (conformal) p-value cannot fall below 1/(n + 1) = {_f(info["conformal_floor"], 4)}, '
             f"above alpha {s.alpha:g}; it is reported but does not change calls. With at least {n_free} reference negatives calls would use it "
             "and would no longer depend on the shape of the negative distribution."
         )
+    bg_kind = "geometric mean" if log_scale else "mean"
     if np.isfinite(lod["run_lod"]):
         lod_rows = (
-            f"<tr><td>Background (negative-matrix control, geometric mean)</td><td class='n'>{_f(lod['background'], 1)} RLU</td></tr>"
-            f"<tr><td>Net signal of P1 ({s.lod:g} {e(s.lod_unit)})</td><td class='n'>{_f(lod['net_p1'], 1)} RLU</td></tr>"
-            f"<tr><td>Net signal of P10 ({10 * s.lod:g} {e(s.lod_unit)})</td><td class='n'>{_f(lod['net_p10'], 1)} RLU</td></tr>"
+            f"<tr><td>Background (negative control, {bg_kind})</td><td class='n'>{_f(lod['background'], 1)} {u}</td></tr>"
+            f"<tr><td>Net signal of P1 ({s.lod:g} {e(s.lod_unit)})</td><td class='n'>{_f(lod['net_p1'], 1)} {u}</td></tr>"
+            f"<tr><td>Net signal of P10 ({10 * s.lod:g} {e(s.lod_unit)})</td><td class='n'>{_f(lod['net_p10'], 1)} {u}</td></tr>"
             f"<tr><td>Log-log slope b = log10(net P10 / net P1)</td><td class='n'>{_f(lod['slope'], 3)}</td></tr>"
-            f"<tr><td>Net signal at the cut-off</td><td class='n'>{_f(lod['net_cutoff'], 1)} RLU</td></tr>"
+            f"<tr><td>Net signal at the cut-off</td><td class='n'>{_f(lod['net_cutoff'], 1)} {u}</td></tr>"
             f"<tr><td><b>Run LOD = {s.lod:g} x (net cut-off / net P1)^(1/b)</b></td><td class='n'><b>{_f(lod['run_lod'], 3)} {e(s.lod_unit)}</b></td></tr>"
         )
         lod_note = ""
         if lod["run_lod"] > s.lod:
             lod_note = f'<p class="fail">This run detects less than the validated LOD ({_f(lod["run_lod"], 3)} &gt; {s.lod:g} {e(s.lod_unit)}).</p>'
     else:
-        lod_rows = f"<tr><td>Run LOD</td><td>not estimable</td></tr>"
+        lod_rows = "<tr><td>Run LOD</td><td>not estimable</td></tr>" if has_lod else "<tr><td>Run LOD</td><td>not estimated</td></tr>"
         lod_note = ""
     if lod.get("note"):
         lod_note += f'<p class="note">{e(lod["note"])}</p>'
+    if log_scale:
+        ref_rows = (
+            f"<tr><td>Geometric mean</td><td class='n'>{_f(refd['geometric_mean_rlu'], 2)} {u}</td></tr>"
+            f"<tr><td>SD of ln({u})</td><td class='n'>{_f(refd['sd_log'], 4)}</td></tr>"
+        )
+    else:
+        ref_rows = (
+            f"<tr><td>Mean</td><td class='n'>{_f(refd['mean_raw'], 4)} {u}</td></tr>"
+            f"<tr><td>SD</td><td class='n'>{_f(refd['sd_raw'], 4)} {u}</td></tr>"
+        )
+    sig_txt = "the geometric mean of the wells" if log_scale else "the mean of the wells"
+    hi_lo = "high" if higher else "low"
 
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>lumicall run report {e(ident['source'])}</title><style>{CSS}</style></head><body><main>
-<h1>Qualitative chemiluminescent immunoassay: run report</h1>
+<h1>Qualitative plate immunoassay: run report</h1>
 <p class="sub">{e(ident['source'])}</p>
 {ident_html}
 {verdict}
 {tiles}
 <h2>Results</h2>
 {results}
-<p class="note">Signal / cut-off uses the geometric mean of the wells. p (model): probability that an analyte-free sample reads this high under the
-log-normal t model. p (conformal): (1 + reference negatives at or above the sample) / (n + 1), without a distributional assumption.
-A sample is detected when the p-value used for calls is &le; {s.alpha:g}. {changed} result(s) differ from the mean + 3 SD rule ({_f(res.protocol_cutoff, 1)} RLU).</p>
+<p class="note">Signal / cut-off uses {sig_txt}. p (model): probability that an analyte-free sample reads this {hi_lo} under the
+{model_name.replace(" model", "")} t model. p (conformal): (1 + reference negatives {at_side} the sample) / (n + 1), without a distributional assumption.
+A sample is detected when the p-value used for calls is &le; {s.alpha:g}. {changed} result(s) differ from the mean {pm} 3 SD rule ({_f(res.protocol_cutoff, 1 if abs(res.protocol_cutoff) >= 10 else 3)} {u}).</p>
 <div class="sign"><div>Analysed by, date</div><div>Reviewed by, date</div></div>
 <h2>Figure 1. Samples against the reference negatives and the cut-off</h2>
 {fig1}
@@ -337,20 +377,19 @@ A sample is detected when the p-value used for calls is &le; {s.alpha:g}. {chang
 <h2>Run acceptance</h2>
 <table><tbody>{checks}</tbody></table>
 <h2>Controls</h2>
-<table><thead><tr><th>Control</th><th>Wells</th><th class="n">RLU</th><th class="n">Mean</th><th class="n">CV %</th><th class="n">Mean / cut-off</th></tr></thead><tbody>{ctl_rows}</tbody></table>
+<table><thead><tr><th>Control</th><th>Wells</th><th class="n">{u}</th><th class="n">Mean</th><th class="n">CV %</th><th class="n">Mean / cut-off</th></tr></thead><tbody>{ctl_rows}</tbody></table>
 <section class="appendix">
 <h2>Appendix A. Decision rule</h2>
-{rule_html} Retest zone: &plusmn; {s.retest_z:g} standard errors around the cut-off, with the within-pair SD on the ln scale
+{rule_html} Retest zone: &plusmn; {s.retest_z:g} standard errors around the cut-off, with the within-pair SD on the {scale_name} scale
 {_f(info['repeatability_sd_log'], 3)} from {e(info['repeatability_source'])}.</p>
 <h2>Appendix B. Reference negatives</h2>
-<div class="two"><figure>{qq_plot(res)}<figcaption>Normal quantile plot of ln(RLU). Points near the line support the model.</figcaption></figure>
+<div class="two"><figure>{qq_plot(res)}<figcaption>Normal quantile plot of {f"ln({u})" if log_scale else u}. Points near the line support the model.</figcaption></figure>
 <table><tbody>
 <tr><td>Negatives</td><td class="n">{refd['n']}</td></tr>
-<tr><td>Geometric mean</td><td class="n">{_f(refd['geometric_mean_rlu'], 2)} RLU</td></tr>
-<tr><td>SD of ln(RLU)</td><td class="n">{_f(refd['sd_log'], 4)}</td></tr>
+{ref_rows}
 <tr><td>Skewness, raw / ln</td><td class="n">{_f(refd['skewness_raw'], 2)} / {_f(refd['skewness_log'], 2)}</td></tr>
 <tr><td>Shapiro-Wilk p, raw / ln</td><td class="n">{_f(refd.get('shapiro_p_raw', float('nan')), 3)} / {_f(refd.get('shapiro_p_log', float('nan')), 3)}</td></tr>
-<tr><td>Mean + 3 SD of raw values</td><td class="n">{_f(refd['protocol_cutoff_mean_plus_3sd'], 2)} RLU</td></tr>
+<tr><td>Mean {pm} 3 SD of raw values</td><td class="n">{_f(refd['protocol_cutoff_mean_plus_3sd'], 2 if abs(refd['protocol_cutoff_mean_plus_3sd']) >= 1 else 4)} {u}</td></tr>
 </tbody></table></div>
 {norm_warn}
 <h2>Appendix C. Run limit of detection</h2>

@@ -2,12 +2,14 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24666552.svg)](https://doi.org/10.5281/zenodo.24666552)
 
-Calibrated calls for qualitative chemiluminescent plate immunoassays.
+Calibrated calls for qualitative plate immunoassays: chemiluminescent or colorimetric,
+direct, sandwich or competitive.
 
 **Online version, no installation and no Python needed: <https://maciejkochanowski.github.io/lumicall/>** runs the same code in the browser (via Pyodide);
 plate data are not uploaded anywhere.
 
-`lumicall` reads a 96-well plate of relative light units (RLU), checks run acceptance,
+`lumicall` reads a 96-well plate of readings (relative light units, optical density or any
+other signal), checks run acceptance,
 and gives every sample a p-value and a call (detected, not detected, retest) whose
 per-sample false-positive rate is set by the user. With a reference of at least 1/alpha - 1
 negatives (99 at alpha 1%) that rate holds whatever the distribution of the negatives; with
@@ -18,7 +20,9 @@ conventional rule (mean + 3 SD of negatives) alongside, so that changed calls ar
 The default configuration is the *Anisakis simplex* chemiluminescent sandwich ELISA
 (CL-S-ELISA) protocol: Luminoskan reads, controls Blank, Neg, P10 and P1 in A1 to D2,
 samples S1 to S44 in horizontal duplicate pairs, limit of detection 0.5 ng/mL
-(Kochanowski et al. 2020, *Pathogens* 9:777). Any layout can be supplied as a table.
+(Kochanowski et al. 2020, *Pathogens* 9:777). Other assays use the `duplicates` or
+`singles` template or any layout table, with the settings described under
+[Other assays](#other-assays).
 
 ## Why
 
@@ -81,20 +85,52 @@ res = analyse_run(read_plate("plate.xlsx"), anisakis_cl_elisa(), ref, Settings(a
 print(res.run_ok, res.cutoff, res.samples[["sample_id", "p_model", "call"]])
 ```
 
+## Other assays
+
+Three settings adapt lumicall to an assay other than the default protocol:
+
+```
+lumicall run plate.csv --reference negatives.txt --layout duplicates --scale linear --direction lower --unit OD
+```
+
+- `--layout`: `anisakis` (default), `duplicates` (blank, negative and positive control in A1 to
+  C2, then 45 samples in horizontal pairs from D1, filled down each column pair), `singles`
+  (the same controls in A1 to C1, then 93 samples from D1) or a layout table (see Inputs).
+- `--scale`: `log` (default) for readings above 0, such as RLU; `linear` for readings that
+  can be 0 or negative, such as blank-corrected absorbance. On the linear scale each sample is
+  summarised by the arithmetic mean of its wells and the t model works on the readings
+  themselves (the prediction limit of Frey et al. 1998 in its original form). The conformal
+  rule depends only on ranks and is the same on both scales.
+- `--direction`: `higher` (default) when a higher signal means detection (direct and sandwich
+  assays); `lower` for competitive and inhibition assays, in which a sample is detected
+  when its signal falls below the cut-off and the conventional rule is mean - 3 SD.
+- `--unit` sets the signal label in the report (RLU by default).
+
+Run acceptance uses the controls present in the layout, and every control is optional:
+the reagent blank (direct and sandwich assays only, because in a competitive assay it reads
+on the detected side) and the negative control must not be detected; a positive control
+(`pos`, or `p10` at 10 x LOD) must be detected, with a duplicate CV of at most `--cv-max`.
+A positive control at the LOD (`p1`) is reported as a sensitivity check, and the run limit of
+detection is estimated only when the layout has the negative, P1 and P10 controls. A layout
+without controls gives calls without a run acceptance check. The online version offers the
+same choices in its Assay section.
+
 ## Inputs
 
 **Plate.** A grid with rows labelled A to H and twelve values each, in CSV, TSV, TXT
 or XLSX, as exported by SkanIt or Gen5 or pasted from a spreadsheet; decimal commas are
 accepted. If a file holds several grids (for example two reads), `--block` selects one.
-A long table with columns `well` and `rlu` is also accepted.
+A long table with columns `well` and `rlu` (or `od`, `signal`, `value`) is also accepted.
 
 **Reference negatives.** Analyte-free samples of the same matrix, processed and read as
-routine samples. Either a table with one or more columns whose names start with `rlu`
-(replicate wells) and optional `sample_id` and `matrix` columns, or one value per line.
+routine samples. Either a table with one or more columns whose names start with `rlu`,
+`od`, `signal` or `value` (replicate wells) and optional `sample_id` and `matrix` columns,
+or one value per line.
 A file with several matrices gives one reference per matrix; choose with `--matrix`.
 
-**Layout.** `anisakis` (default) or a table with columns `well`, `role`
-(`blank`, `neg`, `p10`, `p1`, `sample`), `sample_id` and optional `matrix`.
+**Layout.** A template (`anisakis`, the default; `duplicates`; `singles`) or a table with
+columns `well`, `role` (`blank`, `neg`, `pos`, `p10`, `p1` or `sample`; `negative`, `nc`,
+`positive` and `pc` are also accepted), `sample_id` and optional `matrix`. Every control is optional.
 Sample names can be supplied in plate order with `--ids`.
 
 ## Method
@@ -110,7 +146,9 @@ The model p-value is the upper tail of this t distribution; it is exactly unifor
 new negative, for any n of 3 or more. A sample is called detected when p <= alpha, which is
 the same as comparing its geometric mean with the cut-off
 exp(m + t[1 - alpha, n - 1] * s * sqrt(1 + 1/n)), the prediction limit of Frey et al. (1998)
-on the log scale.
+on the log scale. With `--scale linear`, y is the arithmetic mean of the wells and the cut-off
+is m + t[1 - alpha, n - 1] * s * sqrt(1 + 1/n); with `--direction lower` the sign of y is
+reversed, so the cut-off becomes a lower limit.
 
 The conformal p-value (1 + number of reference values >= y) / (n + 1) is valid without any
 distributional assumption, provided reference and routine negatives come from the same
@@ -181,7 +219,8 @@ samples, well CV 3%), that check rejected 1.3% of valid runs with lumicall at al
   samples. In KEMIS, a reference from one cohort applied to another gave up to 16.6% false
   positives at alpha 1% with the t model (n = 30) and 1.34% with the distribution-free
   rule (n = 99).
-- Readings at or below the reader floor (censored values) are refused in the reference.
+- On the log scale, readings at or below 0 are refused in the reference; the linear scale
+  accepts them. Censoring at the reader floor is not modelled.
 - One reference per matrix; information is not yet shared between matrices or runs.
 - Optical crosstalk between wells is not modelled.
 - The SkanIt and Gen5 readers are tested on grid exports, not yet on files from every
